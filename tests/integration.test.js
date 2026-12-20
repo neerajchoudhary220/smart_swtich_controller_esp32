@@ -141,13 +141,64 @@ test('Auth, CSRF, RBAC, invalid GPIO pin, and unauthorized WS rejection', async 
     assert.equal(unauthRes.status, 401);
 
     // 3. Unauthenticated browser WS rejected when Origin header present
-    await new Promise((resolve) => {
+    await new Promise((resolve, reject) => {
       const ws = new WebSocket(wsUrl, { headers: { Origin: baseUrl } });
       ws.on('unexpected-response', (_req, res) => {
-        assert.equal(res.statusCode, 401);
-        resolve();
+        try {
+          assert.equal(res.statusCode, 401);
+          resolve();
+        } catch (err) {
+          reject(err);
+        }
       });
-      ws.on('error', () => resolve());
+      ws.on('open', () => reject(new Error('Expected 401 for browser origin without cookie')));
+    });
+
+    // 3b. Disallowed cross-origin WS rejected with 403
+    await new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl, { headers: { Origin: 'http://evil.example' } });
+      ws.on('unexpected-response', (_req, res) => {
+        try {
+          assert.equal(res.statusCode, 403);
+          resolve();
+        } catch (err) {
+          reject(err);
+        }
+      });
+      ws.on('open', () => reject(new Error('Expected 403 for disallowed origin')));
+    });
+
+    // 3c. ESP32 arduinoWebSockets default "Origin: file://" allowed as device connection
+    await new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl, { headers: { Origin: 'file://' } });
+      ws.on('open', () => {
+        ws.send(JSON.stringify({
+          type: 'register',
+          role: 'device',
+          device_id: 'ESP32-001',
+          device_name: 'IoT Smart Switch Controller',
+          token: 'test-device-secret-token',
+          state: 0,
+          pin: 21
+        }));
+      });
+      ws.on('message', (raw) => {
+        const msg = JSON.parse(raw.toString('utf8'));
+        if (msg.type === 'registered') {
+          try {
+            assert.equal(msg.success, true);
+            ws.close();
+            resolve();
+          } catch (err) {
+            ws.close();
+            reject(err);
+          }
+        }
+      });
+      ws.on('unexpected-response', (_req, res) => {
+        reject(new Error(`Expected ESP32 Origin: file:// upgrade to succeed, got HTTP ${res.statusCode}`));
+      });
+      ws.on('error', reject);
     });
 
     // 4. Login & CSRF enforcement

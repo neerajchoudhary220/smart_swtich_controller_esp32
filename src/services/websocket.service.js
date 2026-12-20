@@ -126,19 +126,23 @@ export function createWebSocketService({
 
       const origin = req.headers.origin;
       const hostHeader = req.headers.host;
-      if (origin && !isOriginAllowed(origin, hostHeader, config.allowedOrigins)) {
+      const cookies = parseCookies(req.headers.cookie);
+      const rawSessionToken = cookies[config.session.cookieName];
+      const session = rawSessionToken ? authService.validateSession(rawSessionToken) : null;
+
+      // Links2004/arduinoWebSockets (ESP32) sends "Origin: file://" by default.
+      // Permit it ONLY as an unauthenticated device connection (must still pass register + DEVICE_TOKEN).
+      const isEsp32DefaultOrigin = !session && typeof origin === 'string' && origin.toLowerCase() === 'file://';
+
+      if (origin && !isEsp32DefaultOrigin && !isOriginAllowed(origin, hostHeader, config.allowedOrigins)) {
         logger.warn('Rejected WebSocket upgrade due to disallowed Origin', { origin, host: hostHeader });
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
         return;
       }
 
-      const cookies = parseCookies(req.headers.cookie);
-      const rawSessionToken = cookies[config.session.cookieName];
-      const session = rawSessionToken ? authService.validateSession(rawSessionToken) : null;
-
       // If browser sent an Origin header, require a valid authenticated session cookie
-      if (origin && !session) {
+      if (origin && !isEsp32DefaultOrigin && !session) {
         logger.warn('Rejected unauthenticated browser WebSocket upgrade', { origin });
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
