@@ -46,18 +46,10 @@
 
         <div class="sidebar-footer">
           <div class="sidebar-user">
-            <span class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true"
-              >A</span
-            >
+            <span class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true">A</span>
             <span class="sidebar-username" id="sidebar-username">admin</span>
           </div>
-          <button
-            type="button"
-            class="btn btn-icon"
-            id="sidebar-logout-btn"
-            title="Sign out"
-            aria-label="Sign out"
-          >
+          <button type="button" class="btn btn-icon" id="sidebar-logout-btn" title="Sign out" aria-label="Sign out">
             <i data-lucide="log-out"></i>
           </button>
         </div>
@@ -72,39 +64,22 @@
             </span>
             <div class="topbar-title-group">
               <div class="topbar-app-name">IoT Smart Switch</div>
-              <div class="topbar-subtitle" id="header-device-subtitle">
-                Connecting...
-              </div>
+              <div class="topbar-subtitle" id="header-device-subtitle">Connecting...</div>
             </div>
           </div>
 
           <div class="topbar-right">
-            <span
-              class="badge badge-offline"
-              id="header-device-badge"
-              title="ESP32 Device Status"
-            >
+            <span class="badge badge-offline" id="header-device-badge" title="ESP32 Device Status">
               <span class="badge-dot"></span>
               <span id="header-device-status">Offline</span>
             </span>
 
-            <span
-              class="badge badge-offline"
-              id="header-server-badge"
-              title="Browser WebSocket Status"
-            >
+            <span class="badge badge-offline" id="header-server-badge" title="Browser WebSocket Status">
               <span class="badge-dot"></span>
-              <span class="topbar-status-text-long" id="header-server-status"
-                >Server Disconnected</span
-              >
+              <span class="topbar-status-text-long" id="header-server-status">Server Disconnected</span>
             </span>
 
-            <span
-              class="topbar-clock tabular"
-              id="header-clock"
-              aria-label="Current time in IST"
-              >--:--:-- IST</span
-            >
+            <span class="topbar-clock tabular" id="header-clock" aria-label="Current time in IST">--:--:-- IST</span>
 
             <button
               type="button"
@@ -118,59 +93,34 @@
           </div>
         </header>
 
-        <div
-          class="server-banner hidden"
-          id="server-disconnect-banner"
-          role="status"
-          aria-live="polite"
-        >
+        <div class="server-banner hidden" id="server-disconnect-banner" role="status" aria-live="polite">
           <i data-lucide="wifi-off"></i>
-          <span id="server-banner-text"
-            >Server Disconnected — attempting to reconnect. Hardware controls
-            are disabled.</span
-          >
+          <span id="server-banner-text">Server Disconnected — attempting to reconnect. Hardware controls are disabled.</span>
         </div>
 
         <main class="content">
           <!-- OVERVIEW -->
-          <section
-            class="section-view active"
-            id="view-overview"
-            aria-labelledby="heading-overview"
-          >
+          <section class="section-view active" id="view-overview" aria-labelledby="heading-overview">
             <div class="section-header">
               <div>
                 <h1 class="section-title" id="heading-overview">Overview</h1>
-                <p class="section-desc">
-                  Realtime ESP32 smart switch monitoring and GPIO21 control
-                </p>
+                <p class="section-desc">Realtime ESP32 smart switch monitoring and GPIO21 control</p>
               </div>
-              <span
-                class="badge badge-neutral mono"
-                id="overview-device-id-badge"
-                >—</span
-              >
+              <span class="badge badge-neutral mono" id="overview-device-id-badge">—</span>
             </div>
 
             <div class="overview-grid">
               <!-- Main Switch Card -->
-              <article
-                class="card switch-card"
-                aria-labelledby="switch-card-title"
-              >
+              <article class="card switch-card" aria-labelledby="switch-card-title">
                 <div class="card-header">
                   <div>
                     <h2 class="card-title" id="switch-card-title">
                       <i data-lucide="toggle-right"></i>
                       <span>Main Switch Control</span>
                     </h2>
-                    <p class="card-subtitle">
-                      Controls GPIO21 output relay on ESP32
-                    </p>
+                    <p class="card-subtitle">Controls GPIO21 output relay on ESP32</p>
                   </div>
-                  <span class="badge badge-neutral mono" id="switch-gpio-badge"
-                    >GPIO21 —</span
-                  >
+                  <span class="badge badge-neutral mono" id="switch-gpio-badge">GPIO21 —</span>
                 </div>
 
                 <div class="switch-hero">
@@ -183,51 +133,29 @@
                     disabled
                   >
                     <i data-lucide="power" id="main-switch-icon"></i>
-                    <span class="power-label" id="main-switch-btn-label"
-                      >OFF</span
-                    >
+                    <span class="power-label" id="main-switch-btn-label">OFF</span>
                   </button>
 
                   <div class="switch-state-summary">
-                    <div class="switch-state-text" id="switch-confirmed-text">
-                      Switch OFF
-                    </div>
-                    <span
-                      class="badge badge-neutral"
-                      id="switch-availability-note"
-                      >Waiting for live status</span
-                    >
+                    <div class="switch-state-text" id="switch-confirmed-text">Switch OFF</div>
+                    <span class="badge badge-neutral" id="switch-availability-note">Waiting for live status</span>
                   </div>
                 </div>
 
-                <div
-                  class="pending-notice hidden"
-                  id="switch-pending-notice"
-                  role="status"
-                >
+                <div class="pending-notice hidden" id="switch-pending-notice" role="status">
                   <span class="spinner" aria-hidden="true"></span>
-                  <span id="switch-pending-text"
-                    >Waiting for ESP32 acknowledgement...</span
-                  >
+                  <span id="switch-pending-text">Waiting for ESP32 acknowledgement...</span>
                 </div>
 
-                <div
-                  class="offline-notice hidden"
-                  id="switch-offline-notice"
-                  role="status"
-                >
+                <div class="offline-notice hidden" id="switch-offline-notice" role="status">
                   <i data-lucide="alert-triangle"></i>
-                  <span id="switch-offline-text"
-                    >Device is offline. Showing last confirmed state.</span
-                  >
+                  <span id="switch-offline-text">Device is offline. Showing last confirmed state.</span>
                 </div>
 
                 <div class="switch-meta-row">
                   <div class="meta-box">
                     <div class="meta-label">Last State Change</div>
-                    <div class="meta-value tabular" id="switch-last-change">
-                      —
-                    </div>
+                    <div class="meta-value tabular" id="switch-last-change">—</div>
                   </div>
                   <div class="meta-box">
                     <div class="meta-label">Last Command Source</div>
@@ -244,9 +172,7 @@
                       <i data-lucide="lightbulb"></i>
                       <span>RGB Status Indicator</span>
                     </h2>
-                    <p class="card-subtitle">
-                      Mirrors confirmed ESP32 status LED
-                    </p>
+                    <p class="card-subtitle">Mirrors confirmed ESP32 status LED</p>
                   </div>
                 </div>
 
@@ -255,12 +181,9 @@
                     <div class="rgb-orb led-grey" id="rgb-orb"></div>
                   </div>
                   <div class="rgb-info">
-                    <div class="rgb-label" id="rgb-status-label">
-                      Offline — Unknown
-                    </div>
+                    <div class="rgb-label" id="rgb-status-label">Offline — Unknown</div>
                     <p class="rgb-desc" id="rgb-status-desc">
-                      Device is offline. Physical red LED state (solid vs
-                      blinking) cannot be observed remotely.
+                      Device is offline. Physical red LED state (solid vs blinking) cannot be observed remotely.
                     </p>
                   </div>
                 </div>
@@ -280,22 +203,14 @@
                   </div>
                 </div>
 
-                <div style="margin-top: 16px">
-                  <div
-                    class="card-subtitle"
-                    style="margin-bottom: 6px; font-weight: 600"
-                  >
-                    Active Timers
-                  </div>
+                <div style="margin-top: 16px;">
+                  <div class="card-subtitle" style="margin-bottom: 6px; font-weight: 600;">Active Timers</div>
                   <div id="overview-active-timers" class="item-list"></div>
                 </div>
               </article>
 
               <!-- Device Telemetry Overview -->
-              <article
-                class="card overview-span-full"
-                aria-labelledby="telemetry-card-title"
-              >
+              <article class="card overview-span-full" aria-labelledby="telemetry-card-title">
                 <div class="card-header">
                   <div>
                     <h2 class="card-title" id="telemetry-card-title">
@@ -347,18 +262,13 @@
               </article>
 
               <!-- Recent Activity Preview -->
-              <article
-                class="card overview-span-full"
-                aria-labelledby="recent-activity-title"
-              >
+              <article class="card overview-span-full" aria-labelledby="recent-activity-title">
                 <div class="card-header">
                   <h2 class="card-title" id="recent-activity-title">
                     <i data-lucide="activity"></i>
                     <span>Recent Activity</span>
                   </h2>
-                  <button type="button" class="btn btn-sm" data-nav="activity">
-                    View All
-                  </button>
+                  <button type="button" class="btn btn-sm" data-nav="activity">View All</button>
                 </div>
                 <div id="overview-recent-activity" class="item-list"></div>
               </article>
@@ -366,20 +276,11 @@
           </section>
 
           <!-- TIMERS -->
-          <section
-            class="section-view"
-            id="view-timers"
-            aria-labelledby="heading-timers"
-          >
+          <section class="section-view" id="view-timers" aria-labelledby="heading-timers">
             <div class="section-header">
               <div>
-                <h1 class="section-title" id="heading-timers">
-                  Countdown Timers
-                </h1>
-                <p class="section-desc">
-                  Server-side persistent timers that survive browser closes and
-                  restarts
-                </p>
+                <h1 class="section-title" id="heading-timers">Countdown Timers</h1>
+                <p class="section-desc">Server-side persistent timers that survive browser closes and restarts</p>
               </div>
             </div>
 
@@ -392,17 +293,11 @@
                   </h2>
                 </div>
 
-                <div
-                  class="form-error hidden"
-                  id="timer-form-error"
-                  role="alert"
-                ></div>
+                <div class="form-error hidden" id="timer-form-error" role="alert"></div>
 
                 <form id="timer-form" class="form-grid" novalidate>
                   <div class="form-group">
-                    <label class="form-label" for="timer-name"
-                      >Timer Name</label
-                    >
+                    <label class="form-label" for="timer-name">Timer Name</label>
                     <input
                       type="text"
                       id="timer-name"
@@ -419,68 +314,31 @@
                     <div class="duration-grid">
                       <div>
                         <label class="sr-only" for="timer-hours">Hours</label>
-                        <input
-                          type="number"
-                          id="timer-hours"
-                          class="form-control tabular"
-                          min="0"
-                          max="168"
-                          value="0"
-                        />
-                        <small style="color: var(--text-muted); font-size: 11px"
-                          >Hours</small
-                        >
+                        <input type="number" id="timer-hours" class="form-control tabular" min="0" max="168" value="0" />
+                        <small style="color: var(--text-muted); font-size: 11px;">Hours</small>
                       </div>
                       <div>
-                        <label class="sr-only" for="timer-minutes"
-                          >Minutes</label
-                        >
-                        <input
-                          type="number"
-                          id="timer-minutes"
-                          class="form-control tabular"
-                          min="0"
-                          max="59"
-                          value="30"
-                        />
-                        <small style="color: var(--text-muted); font-size: 11px"
-                          >Minutes</small
-                        >
+                        <label class="sr-only" for="timer-minutes">Minutes</label>
+                        <input type="number" id="timer-minutes" class="form-control tabular" min="0" max="59" value="30" />
+                        <small style="color: var(--text-muted); font-size: 11px;">Minutes</small>
                       </div>
                       <div>
-                        <label class="sr-only" for="timer-seconds"
-                          >Seconds</label
-                        >
-                        <input
-                          type="number"
-                          id="timer-seconds"
-                          class="form-control tabular"
-                          min="0"
-                          max="59"
-                          value="0"
-                        />
-                        <small style="color: var(--text-muted); font-size: 11px"
-                          >Seconds</small
-                        >
+                        <label class="sr-only" for="timer-seconds">Seconds</label>
+                        <input type="number" id="timer-seconds" class="form-control tabular" min="0" max="59" value="0" />
+                        <small style="color: var(--text-muted); font-size: 11px;">Seconds</small>
                       </div>
                     </div>
                   </div>
 
                   <div class="form-group">
-                    <label class="form-label" for="timer-action"
-                      >Switch Action</label
-                    >
+                    <label class="form-label" for="timer-action">Switch Action</label>
                     <select id="timer-action" class="form-control">
                       <option value="0">Turn OFF (GPIO21 LOW)</option>
                       <option value="1">Turn ON (GPIO21 HIGH)</option>
                     </select>
                   </div>
 
-                  <button
-                    type="submit"
-                    class="btn btn-primary btn-block"
-                    id="timer-submit-btn"
-                  >
+                  <button type="submit" class="btn btn-primary btn-block" id="timer-submit-btn">
                     <i data-lucide="timer"></i>
                     <span>Start Timer</span>
                   </button>
@@ -493,11 +351,7 @@
                     <i data-lucide="list-checks"></i>
                     <span>All Timers</span>
                   </h2>
-                  <span
-                    class="badge badge-neutral tabular"
-                    id="timers-count-badge"
-                    >0</span
-                  >
+                  <span class="badge badge-neutral tabular" id="timers-count-badge">0</span>
                 </div>
                 <div id="timers-list" class="item-list"></div>
               </article>
@@ -505,17 +359,11 @@
           </section>
 
           <!-- SCHEDULES -->
-          <section
-            class="section-view"
-            id="view-schedules"
-            aria-labelledby="heading-schedules"
-          >
+          <section class="section-view" id="view-schedules" aria-labelledby="heading-schedules">
             <div class="section-header">
               <div>
                 <h1 class="section-title" id="heading-schedules">Schedules</h1>
-                <p class="section-desc">
-                  One-time, daily, and weekday automation in Asia/Kolkata (IST)
-                </p>
+                <p class="section-desc">One-time, daily, and weekday automation in Asia/Kolkata (IST)</p>
               </div>
             </div>
 
@@ -526,28 +374,16 @@
                     <i data-lucide="calendar-plus"></i>
                     <span id="schedule-form-heading">Create Schedule</span>
                   </h2>
-                  <button
-                    type="button"
-                    class="btn btn-sm hidden"
-                    id="schedule-cancel-edit-btn"
-                  >
-                    Cancel Edit
-                  </button>
+                  <button type="button" class="btn btn-sm hidden" id="schedule-cancel-edit-btn">Cancel Edit</button>
                 </div>
 
-                <div
-                  class="form-error hidden"
-                  id="schedule-form-error"
-                  role="alert"
-                ></div>
+                <div class="form-error hidden" id="schedule-form-error" role="alert"></div>
 
                 <form id="schedule-form" class="form-grid" novalidate>
                   <input type="hidden" id="schedule-edit-id" value="" />
 
                   <div class="form-group">
-                    <label class="form-label" for="schedule-name"
-                      >Schedule Name</label
-                    >
+                    <label class="form-label" for="schedule-name">Schedule Name</label>
                     <input
                       type="text"
                       id="schedule-name"
@@ -569,9 +405,7 @@
                     </div>
 
                     <div class="form-group">
-                      <label class="form-label" for="schedule-action"
-                        >Action</label
-                      >
+                      <label class="form-label" for="schedule-action">Action</label>
                       <select id="schedule-action" class="form-control">
                         <option value="1">Turn ON (HIGH)</option>
                         <option value="0">Turn OFF (LOW)</option>
@@ -581,96 +415,36 @@
 
                   <div class="form-group hidden" id="schedule-date-group">
                     <label class="form-label" for="schedule-date">Date</label>
-                    <input
-                      type="date"
-                      id="schedule-date"
-                      class="form-control tabular"
-                    />
+                    <input type="date" id="schedule-date" class="form-control tabular" />
                   </div>
 
                   <div class="form-group">
-                    <label class="form-label" for="schedule-time"
-                      >Time (IST)</label
-                    >
-                    <input
-                      type="time"
-                      id="schedule-time"
-                      class="form-control tabular"
-                      value="06:00"
-                      required
-                    />
+                    <label class="form-label" for="schedule-time">Time (IST)</label>
+                    <input type="time" id="schedule-time" class="form-control tabular" value="06:00" required />
                   </div>
 
                   <div class="form-group hidden" id="schedule-weekdays-group">
                     <label class="form-label">Weekdays</label>
-                    <div
-                      class="weekday-picker"
-                      role="group"
-                      aria-label="Select weekdays"
-                    >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="1" /><span
-                          >Mon</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="2" /><span
-                          >Tue</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="3" /><span
-                          >Wed</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="4" /><span
-                          >Thu</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="5" /><span
-                          >Fri</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="6" /><span
-                          >Sat</span
-                        ></label
-                      >
-                      <label class="weekday-chip"
-                        ><input type="checkbox" value="7" /><span
-                          >Sun</span
-                        ></label
-                      >
+                    <div class="weekday-picker" role="group" aria-label="Select weekdays">
+                      <label class="weekday-chip"><input type="checkbox" value="1" /><span>Mon</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="2" /><span>Tue</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="3" /><span>Wed</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="4" /><span>Thu</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="5" /><span>Fri</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="6" /><span>Sat</span></label>
+                      <label class="weekday-chip"><input type="checkbox" value="7" /><span>Sun</span></label>
                     </div>
                   </div>
 
-                  <div
-                    class="form-group"
-                    style="
-                      flex-direction: row;
-                      align-items: center;
-                      justify-content: space-between;
-                    "
-                  >
-                    <label
-                      class="form-label"
-                      for="schedule-enabled"
-                      style="margin: 0"
-                      >Enabled</label
-                    >
+                  <div class="form-group" style="flex-direction: row; align-items: center; justify-content: space-between;">
+                    <label class="form-label" for="schedule-enabled" style="margin: 0;">Enabled</label>
                     <label class="toggle-switch">
                       <input type="checkbox" id="schedule-enabled" checked />
                       <span class="toggle-slider"></span>
                     </label>
                   </div>
 
-                  <button
-                    type="submit"
-                    class="btn btn-primary btn-block"
-                    id="schedule-submit-btn"
-                  >
+                  <button type="submit" class="btn btn-primary btn-block" id="schedule-submit-btn">
                     <i data-lucide="save"></i>
                     <span id="schedule-submit-label">Save Schedule</span>
                   </button>
@@ -683,11 +457,7 @@
                     <i data-lucide="calendar-clock"></i>
                     <span>Configured Schedules</span>
                   </h2>
-                  <span
-                    class="badge badge-neutral tabular"
-                    id="schedules-count-badge"
-                    >0</span
-                  >
+                  <span class="badge badge-neutral tabular" id="schedules-count-badge">0</span>
                 </div>
                 <div id="schedules-list" class="item-list"></div>
               </article>
@@ -695,60 +465,25 @@
           </section>
 
           <!-- ACTIVITY LOGS -->
-          <section
-            class="section-view"
-            id="view-activity"
-            aria-labelledby="heading-activity"
-          >
+          <section class="section-view" id="view-activity" aria-labelledby="heading-activity">
             <div class="section-header">
               <div>
-                <h1 class="section-title" id="heading-activity">
-                  Activity Logs
-                </h1>
-                <p class="section-desc">
-                  Audited history of connections, commands, timers, schedules,
-                  and failures
-                </p>
+                <h1 class="section-title" id="heading-activity">Activity Logs</h1>
+                <p class="section-desc">Audited history of connections, commands, timers, schedules, and failures</p>
               </div>
-              <div
-                style="
-                  display: flex;
-                  flex-wrap: wrap;
-                  align-items: center;
-                  gap: 8px;
-                "
-              >
-                <label class="sr-only" for="activity-cleanup-range"
-                  >Delete range</label
-                >
-                <select
-                  id="activity-cleanup-range"
-                  class="form-control"
-                  style="
-                    width: auto;
-                    min-height: 32px;
-                    padding: 4px 8px;
-                    font-size: 12px;
-                  "
-                >
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                <label class="sr-only" for="activity-cleanup-range">Delete range</label>
+                <select id="activity-cleanup-range" class="form-control" style="width:auto;min-height:32px;padding:4px 8px;font-size:12px;">
                   <option value="older_30">Older than 30 days</option>
                   <option value="older_7">Older than 7 days</option>
                   <option value="filtered">Current filter</option>
                   <option value="all">All logs</option>
                 </select>
-                <button
-                  type="button"
-                  class="btn btn-danger btn-sm"
-                  id="activity-clear-btn"
-                >
+                <button type="button" class="btn btn-danger btn-sm" id="activity-clear-btn">
                   <i data-lucide="trash-2"></i>
                   <span>Delete Logs</span>
                 </button>
-                <button
-                  type="button"
-                  class="btn btn-sm"
-                  id="activity-refresh-btn"
-                >
+                <button type="button" class="btn btn-sm" id="activity-refresh-btn">
                   <i data-lucide="refresh-cw"></i>
                   <span>Refresh</span>
                 </button>
@@ -758,26 +493,15 @@
             <article class="card">
               <div class="filters-bar">
                 <div class="form-group">
-                  <label class="sr-only" for="activity-search"
-                    >Search logs</label
-                  >
-                  <input
-                    type="search"
-                    id="activity-search"
-                    class="form-control"
-                    placeholder="Search messages..."
-                  />
+                  <label class="sr-only" for="activity-search">Search logs</label>
+                  <input type="search" id="activity-search" class="form-control" placeholder="Search messages..." />
                 </div>
                 <div class="form-group">
-                  <label class="sr-only" for="activity-event-filter"
-                    >Event type</label
-                  >
+                  <label class="sr-only" for="activity-event-filter">Event type</label>
                   <select id="activity-event-filter" class="form-control">
                     <option value="">All Events</option>
                     <option value="device_connected">Device Connected</option>
-                    <option value="device_disconnected">
-                      Device Disconnected
-                    </option>
+                    <option value="device_disconnected">Device Disconnected</option>
                     <option value="heartbeat_timeout">Heartbeat Timeout</option>
                     <option value="switch_on">Switch ON</option>
                     <option value="switch_off">Switch OFF</option>
@@ -791,9 +515,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label class="sr-only" for="activity-source-filter"
-                    >Source</label
-                  >
+                  <label class="sr-only" for="activity-source-filter">Source</label>
                   <select id="activity-source-filter" class="form-control">
                     <option value="">All Sources</option>
                     <option value="Manual">Manual</option>
@@ -814,7 +536,7 @@
                       <th>Event</th>
                       <th>Source</th>
                       <th>Message</th>
-                      <th style="width: 76px; text-align: right">Action</th>
+                      <th style="width:76px;text-align:right;">Action</th>
                     </tr>
                   </thead>
                   <tbody id="activity-table-body"></tbody>
@@ -827,41 +549,21 @@
               </div>
 
               <div class="pagination-bar">
-                <span id="activity-pagination-info" class="tabular"
-                  >Page 1 of 1</span
-                >
+                <span id="activity-pagination-info" class="tabular">Page 1 of 1</span>
                 <div class="pagination-controls">
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    id="activity-prev-btn"
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    id="activity-next-btn"
-                  >
-                    Next
-                  </button>
+                  <button type="button" class="btn btn-sm" id="activity-prev-btn">Previous</button>
+                  <button type="button" class="btn btn-sm" id="activity-next-btn">Next</button>
                 </div>
               </div>
             </article>
           </section>
 
           <!-- SETTINGS -->
-          <section
-            class="section-view"
-            id="view-settings"
-            aria-labelledby="heading-settings"
-          >
+          <section class="section-view" id="view-settings" aria-labelledby="heading-settings">
             <div class="section-header">
               <div>
                 <h1 class="section-title" id="heading-settings">Settings</h1>
-                <p class="section-desc">
-                  System configuration, appearance, and active session details
-                </p>
+                <p class="section-desc">System configuration, appearance, and active session details</p>
               </div>
             </div>
 
@@ -886,13 +588,7 @@
                 <div class="kv-list">
                   <div class="kv-row">
                     <span class="kv-key">Color Theme</span>
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      id="settings-theme-btn"
-                    >
-                      Switch Theme
-                    </button>
+                    <button type="button" class="btn btn-sm" id="settings-theme-btn">Switch Theme</button>
                   </div>
                   <div class="kv-row">
                     <span class="kv-key">Signed-in User</span>
@@ -900,17 +596,11 @@
                   </div>
                   <div class="kv-row">
                     <span class="kv-key">Session Expires</span>
-                    <span class="kv-val tabular" id="settings-session-expires"
-                      >—</span
-                    >
+                    <span class="kv-val tabular" id="settings-session-expires">—</span>
                   </div>
                   <div class="kv-row">
                     <span class="kv-key">Sign Out</span>
-                    <button
-                      type="button"
-                      class="btn btn-danger btn-sm"
-                      id="settings-logout-btn"
-                    >
+                    <button type="button" class="btn btn-danger btn-sm" id="settings-logout-btn">
                       <i data-lucide="log-out"></i>
                       <span>Sign Out</span>
                     </button>
@@ -924,11 +614,7 @@
 
       <!-- Mobile Bottom Navigation -->
       <nav class="mobile-nav" aria-label="Mobile navigation">
-        <button
-          type="button"
-          class="mobile-nav-item active"
-          data-nav="overview"
-        >
+        <button type="button" class="mobile-nav-item active" data-nav="overview">
           <i data-lucide="layout-dashboard"></i>
           <span>Overview</span>
         </button>
@@ -952,38 +638,22 @@
     </div>
 
     <!-- Confirmation Modal -->
-    <div
-      class="modal-backdrop hidden"
-      id="confirm-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="confirm-modal-title"
-    >
+    <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
       <div class="modal-dialog">
         <h2 class="modal-title" id="confirm-modal-title">Confirm Action</h2>
-        <div class="modal-body" id="confirm-modal-body">
-          Are you sure you want to continue?
-        </div>
+        <div class="modal-body" id="confirm-modal-body">Are you sure you want to continue?</div>
         <div class="modal-actions">
-          <button type="button" class="btn" id="confirm-modal-cancel">
-            Cancel
-          </button>
-          <button type="button" class="btn btn-danger" id="confirm-modal-ok">
-            Confirm
-          </button>
+          <button type="button" class="btn" id="confirm-modal-cancel">Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirm-modal-ok">Confirm</button>
         </div>
       </div>
     </div>
 
     <!-- Toast Container -->
-    <div
-      class="toast-container"
-      id="toast-container"
-      aria-live="polite"
-      aria-atomic="true"
-    ></div>
+    <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <script src="/vendor/lucide/lucide.min.js"></script>
     <script type="module" src="/js/app.js"></script>
   </body>
 </html>
+
