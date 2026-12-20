@@ -1,0 +1,862 @@
+# Project: IoT Smart Switch Controller
+
+Act as a senior Node.js developer, UI/UX designer and IoT system architect.
+
+Build a complete, functional IoT Smart Switch Controller application that communicates with an ESP32 microcontroller using native WebSockets.
+
+The application must have a fully responsive, modern web dashboard, realtime device monitoring, remote switch control, countdown timers, daily schedules and persistent storage.
+
+Do not create a mock application. Implement all functionality.
+
+## 1. Technology Stack
+
+Use:
+
+- Node.js 22 or newer LTS
+- Express.js
+- HTML5
+- CSS3
+- Vanilla JavaScript
+- Native WebSocket using the `ws` package
+- Browser native WebSocket API
+- SQLite using better-sqlite3
+- Luxon for timezone management
+- Zod for validation
+- dotenv
+- Lucide icons
+- PM2
+
+Do not use:
+
+- Vue.js
+- React.js
+- Angular
+- Next.js
+- Vite
+- Socket.IO
+- Any unnecessary frontend framework
+
+Serve HTML, CSS and JavaScript directly using Express static middleware.
+
+The entire application must run using a single Node.js process and a single port.
+
+No separate frontend development server or frontend build process should be required.
+
+## 2. Project Structure
+
+Create a clean, modular project structure:
+
+```text
+iot-smart-switch/
+├── src/
+│   ├── app.js
+│   ├── server.js
+│   ├── config/
+│   │   └── index.js
+│   ├── controllers/
+│   │   ├── auth.controller.js
+│   │   ├── device.controller.js
+│   │   ├── timer.controller.js
+│   │   └── schedule.controller.js
+│   ├── services/
+│   │   ├── device.service.js
+│   │   ├── websocket.service.js
+│   │   ├── heartbeat.service.js
+│   │   └── scheduler.service.js
+│   ├── repositories/
+│   ├── middleware/
+│   ├── validators/
+│   ├── routes/
+│   ├── database/
+│   │   ├── db.js
+│   │   └── migrations/
+│   └── utils/
+├── public/
+│   ├── index.html
+│   ├── login.html
+│   ├── css/
+│   │   ├── style.css
+│   │   ├── responsive.css
+│   │   └── components.css
+│   ├── js/
+│   │   ├── app.js
+│   │   ├── api.js
+│   │   ├── websocket.js
+│   │   ├── device.js
+│   │   ├── timers.js
+│   │   ├── schedules.js
+│   │   ├── activity.js
+│   │   └── theme.js
+│   └── assets/
+├── storage/
+├── tests/
+├── scripts/
+│   └── esp32-simulator.js
+├── .env.example
+├── .gitignore
+├── package.json
+├── ecosystem.config.cjs
+└── README.md
+```
+
+Use ES modules.
+
+Keep frontend JavaScript modular. Do not put all JavaScript or CSS into a single HTML file.
+
+Separate controllers, business logic, database queries and WebSocket communication.
+
+## 3. ESP32 Hardware Information
+
+The ESP32 firmware already exists.
+
+Do not change its communication protocol.
+
+Device configuration:
+
+- Device ID: ESP32-001
+- Device name: IoT Smart Switch Controller
+- GPIO13: Red LED
+- GPIO12: Green LED
+- GPIO14: Blue LED
+- GPIO21: Main switch output
+
+GPIO21 HIGH means ON.
+
+GPIO21 LOW means OFF.
+
+Physical RGB LED behavior:
+
+- Solid red: Wi-Fi disconnected.
+- Blinking red: Wi-Fi connected but WebSocket server disconnected or registration pending.
+- Solid blue: Server connected and GPIO21 LOW.
+- Solid green: Server connected and GPIO21 HIGH.
+
+ESP32 handles the physical RGB LED independently.
+
+The server must only control GPIO21.
+
+ESP32 supports primary home Wi-Fi, saved mobile hotspot fallback and a captive portal for configuring backup Wi-Fi credentials.
+
+The backend does not manage Wi-Fi passwords.
+
+## 4. WebSocket Server
+
+Create a native WebSocket server using the `ws` package.
+
+Attach it to the same HTTP server as Express.
+
+Development:
+
+```text
+http://localhost:3000
+ws://localhost:3000/ws
+```
+
+The physical ESP32 connects using the computer's LAN IP address.
+
+Production:
+
+```text
+https://iot.example.com
+wss://iot.example.com/ws
+```
+
+Support two client roles:
+
+- ESP32 devices
+- Authenticated browser dashboards
+
+Maintain a device registry using a JavaScript Map.
+
+Allow only one active connection per device ID.
+
+Handle duplicate connections, reconnects, authentication failures, invalid messages and disconnected clients.
+
+Closing an old connection must not mark a newer active connection offline.
+
+## 5. Mandatory WebSocket Communication Protocol
+
+Implement this protocol exactly because the ESP32 firmware already uses it.
+
+### ESP32 Registration
+
+ESP32 sends:
+
+```json
+{
+  "type": "register",
+  "role": "device",
+  "device_id": "ESP32-001",
+  "device_name": "IoT Smart Switch Controller",
+  "token": "change-this-device-token",
+  "state": 0,
+  "pin": 21,
+  "ip": "192.168.1.110",
+  "ssid": "Home-wifi",
+  "rssi": -55,
+  "firmware": "1.0.0"
+}
+```
+
+Validate the device ID and device token.
+
+After successful authentication, mark the device online and respond immediately:
+
+```json
+{
+  "type": "registered",
+  "device_id": "ESP32-001",
+  "success": true
+}
+```
+
+Broadcast the updated device status to all authenticated dashboard clients.
+
+### Switch Control Command
+
+Server sends:
+
+```json
+{
+  "type": "set_state",
+  "device_id": "ESP32-001",
+  "request_id": "unique-request-uuid",
+  "pin": 21,
+  "state": 1
+}
+```
+
+State 1 means ON.
+
+State 0 means OFF.
+
+Generate a unique request ID for every command.
+
+### Switch State Acknowledgement
+
+ESP32 responds:
+
+```json
+{
+  "type": "state_changed",
+  "device_id": "ESP32-001",
+  "request_id": "unique-request-uuid",
+  "pin": 21,
+  "state": 1
+}
+```
+
+Update the confirmed switch state only after receiving valid device acknowledgement.
+
+Use a five-second command timeout.
+
+Show a pending state while waiting for acknowledgement.
+
+Never assume that a command was executed simply because it was sent.
+
+### Device Heartbeat
+
+ESP32 sends this message every five seconds:
+
+```json
+{
+  "type": "heartbeat",
+  "device_id": "ESP32-001",
+  "state": 0,
+  "rssi": -55,
+  "uptime": 120,
+  "ssid": "Home-wifi",
+  "ip": "192.168.1.110"
+}
+```
+
+Server must immediately respond:
+
+```json
+{
+  "type": "heartbeat_ack",
+  "device_id": "ESP32-001"
+}
+```
+
+Update the device's last seen timestamp, uptime, network information, reported GPIO state and signal strength.
+
+ESP32 expects a server response within 20 seconds.
+
+### Request Current GPIO State
+
+Server sends:
+
+```json
+{
+  "type": "get_state",
+  "device_id": "ESP32-001",
+  "request_id": "unique-request-uuid"
+}
+```
+
+ESP32 responds using the state_changed event.
+
+## 6. Realtime Online and Offline Detection
+
+This is a critical requirement.
+
+- Mark ESP32 online immediately after successful authenticated registration.
+- Mark ESP32 offline immediately when its active WebSocket connection closes.
+- Mark ESP32 offline if no valid heartbeat is received for 15 seconds.
+- Check heartbeat timeouts every second.
+- Terminate stale connections.
+- Broadcast connection changes to all authenticated dashboards.
+- Store the last seen timestamp in SQLite.
+- After server restart, consider all devices offline until they reconnect.
+- Synchronize actual GPIO state after device reconnection.
+- Never automatically restore a previous ON command after reconnection.
+
+The dashboard must update without refreshing the page.
+
+If ESP32 is offline, disable the main switch toggle.
+
+Display the last confirmed switch state separately from its current availability.
+
+If the browser loses its connection to Node.js, show Server Disconnected and disable hardware controls.
+
+Automatically reconnect the browser WebSocket using exponential backoff.
+
+Request a fresh device snapshot after reconnection.
+
+Do not use database-cached status to determine whether the physical device is currently online.
+
+## 7. Responsive Web Dashboard
+
+Build the entire dashboard using HTML5, CSS3 and Vanilla JavaScript.
+
+Use CSS Grid, Flexbox, CSS custom properties and media queries.
+
+Create a clean, modern and professional IoT dashboard.
+
+Requirements:
+
+- Mobile-first design.
+- Support screen widths from 320px.
+- Fully responsive on mobile, tablet, laptop and desktop.
+- No horizontal scrolling.
+- Touch-friendly controls.
+- Accessible colour contrast.
+- Light and dark themes.
+- Save theme preference in localStorage.
+- Smooth but minimal transitions.
+- Toast notifications.
+- Loading indicators.
+- Empty states.
+- Confirmation dialogs for destructive actions.
+- Accessible form labels and keyboard navigation.
+
+Do not use static dummy data.
+
+Every displayed device status must come from the actual backend.
+
+### Dashboard Header
+
+Display:
+
+- Application name: IoT Smart Switch
+- Device online/offline indicator
+- Browser-to-server connection status
+- Current date and time in IST
+- Light/dark theme toggle
+
+### Device Overview
+
+Display:
+
+- Device name
+- Device ID
+- Online/offline badge
+- Firmware version
+- Wi-Fi network name
+- Device local IP address
+- Wi-Fi signal strength in dBm
+- Device uptime
+- Last seen timestamp
+
+Use a green status indicator for online and a red indicator for offline.
+
+### Main Switch Card
+
+Create a large ON/OFF toggle switch.
+
+Display:
+
+- Confirmed switch state
+- GPIO21 HIGH or LOW
+- Pending command indicator
+- Last successful state change
+- Last command source: Manual, Timer or Schedule
+
+The switch must synchronize across all connected browsers.
+
+Disable the toggle when:
+
+- ESP32 is offline.
+- Browser WebSocket is disconnected.
+- A switch command is pending.
+
+If the command fails, show an error notification and retain the last confirmed state.
+
+### RGB Status Indicator
+
+Display a virtual RGB LED.
+
+- Blue: Device online and GPIO21 LOW.
+- Green: Device online and GPIO21 HIGH.
+- Grey: Device offline and physical LED status unknown.
+
+Do not claim to know whether the physical red LED is solid or blinking when the ESP32 is offline.
+
+### Navigation
+
+Create sections for:
+
+- Overview
+- Timers
+- Schedules
+- Activity Logs
+- Settings
+
+Use a desktop sidebar and mobile-friendly navigation.
+
+Use Vanilla JavaScript to manage navigation without unnecessary full-page reloads.
+
+## 8. Countdown Timers
+
+Allow users to create multiple countdown timers.
+
+Fields:
+
+- Timer name
+- Hours
+- Minutes
+- Seconds
+- Action: ON or OFF
+
+Example: Turn OFF the switch after 30 minutes.
+
+Display:
+
+- Timer name
+- Live remaining countdown
+- Execution time
+- Action
+- Current status
+- Cancel button
+
+Supported statuses:
+
+- Pending
+- Executing
+- Executed
+- Failed
+- Cancelled
+
+Persist timers in SQLite.
+
+Use absolute UTC execution timestamps.
+
+Timers must continue working when the browser is closed.
+
+Pending timers must survive backend and PM2 restarts.
+
+Do not implement actual scheduling in frontend JavaScript.
+
+Frontend countdowns are for display only.
+
+## 9. Daily and One-Time Schedules
+
+Allow users to create schedules with:
+
+- Schedule name
+- Schedule type
+- Date
+- Time
+- Selected weekdays
+- Action: ON or OFF
+- Enabled/disabled status
+
+Schedule types:
+
+- One-time
+- Daily
+- Selected weekdays
+
+Examples:
+
+- Turn ON every day at 06:00 AM.
+- Turn OFF every day at 10:00 PM.
+- Turn ON every Monday at 08:00 AM.
+
+Use Asia/Kolkata as the default timezone.
+
+Allow users to create, edit, delete, enable and disable schedules.
+
+Display the next execution time.
+
+Implement a database-backed scheduler that checks due tasks every second.
+
+Prevent duplicate execution using atomic database operations and unique execution records.
+
+Only mark an execution successful after ESP32 acknowledgement.
+
+If ESP32 is offline when a task is due, record it as failed.
+
+Do not queue missed ON commands for execution after reconnection.
+
+After a server restart, mark overdue missed tasks appropriately and calculate the next recurring execution without unexpectedly activating hardware.
+
+## 10. SQLite Database
+
+Create migrations and automatically initialize the database.
+
+Required tables:
+
+### devices
+
+- id
+- device_id
+- device_name
+- last_confirmed_state
+- firmware_version
+- ip_address
+- wifi_ssid
+- rssi
+- uptime
+- last_seen_at
+- created_at
+- updated_at
+
+### timers
+
+- id
+- device_id
+- name
+- action
+- execute_at
+- status
+- request_id
+- executed_at
+- created_at
+- updated_at
+
+### schedules
+
+- id
+- device_id
+- name
+- type
+- action
+- timezone
+- scheduled_date
+- scheduled_time
+- weekdays
+- next_run_at
+- enabled
+- created_at
+- updated_at
+
+### schedule_executions
+
+- id
+- schedule_id
+- request_id
+- scheduled_for
+- executed_at
+- status
+- error_message
+
+### activity_logs
+
+- id
+- device_id
+- event_type
+- message
+- source
+- request_id
+- metadata
+- created_at
+
+### users
+
+- id
+- username
+- password_hash
+- created_at
+- updated_at
+
+Use foreign keys, indexes and unique constraints.
+
+Enable SQLite WAL mode.
+
+Never store Wi-Fi passwords in the server database.
+
+## 11. REST API Endpoints
+
+Implement:
+
+```text
+GET    /api/health
+
+POST   /api/auth/login
+POST   /api/auth/logout
+GET    /api/auth/me
+
+GET    /api/devices
+GET    /api/devices/:deviceId
+POST   /api/devices/:deviceId/switch
+
+GET    /api/timers
+POST   /api/timers
+DELETE /api/timers/:id
+
+GET    /api/schedules
+POST   /api/schedules
+PUT    /api/schedules/:id
+PATCH  /api/schedules/:id/toggle
+DELETE /api/schedules/:id
+
+GET    /api/activity-logs
+GET    /api/settings
+
+WS     /ws
+```
+
+Use the browser Fetch API for REST requests.
+
+Create a reusable frontend API service.
+
+Use consistent JSON responses and appropriate HTTP status codes.
+
+Validate all request parameters and bodies.
+
+Do not allow users to control arbitrary GPIO pins.
+
+Only GPIO21 is supported.
+
+## 12. Browser WebSocket Events
+
+Implement and document these events:
+
+- device_snapshot
+- device_online
+- device_offline
+- device_updated
+- switch_pending
+- state_changed
+- command_failed
+- timer_created
+- timer_updated
+- schedule_updated
+- activity_created
+
+Use a centralized Vanilla JavaScript application state object.
+
+Update DOM elements when relevant WebSocket events arrive.
+
+Send a complete snapshot whenever an authenticated browser connects or reconnects.
+
+Use WebSockets for realtime updates and REST APIs for CRUD operations.
+
+Do not repeatedly poll REST APIs for realtime device status.
+
+Construct the browser WebSocket URL dynamically using window.location.
+
+Use ws for HTTP and wss for HTTPS.
+
+Do not hardcode localhost in frontend JavaScript.
+
+## 13. Activity Logs
+
+Record:
+
+- Device connected
+- Device disconnected
+- Heartbeat timeout
+- Switch ON
+- Switch OFF
+- Timer created
+- Timer cancelled
+- Timer executed
+- Schedule created
+- Schedule executed
+- Command failed
+- Authentication failed
+
+Display activity logs with timestamps, filters and pagination.
+
+Do not create an activity log for every heartbeat.
+
+Never log credentials, device tokens or session secrets.
+
+## 14. Security
+
+Implement:
+
+- Dashboard login page.
+- Secure HTTP-only session cookies.
+- Persistent server-side session storage.
+- Password hashing using bcrypt or Argon2.
+- Device token authentication.
+- WebSocket session validation.
+- WebSocket origin validation for browser clients.
+- CSRF protection.
+- Request validation.
+- Rate limiting.
+- Parameterized SQL queries.
+- WebSocket message size limits.
+- Secure environment variables.
+- HTTPS and WSS support in production.
+
+Bind authenticated device identity to its WebSocket connection.
+
+Do not trust device IDs supplied in subsequent messages.
+
+Render untrusted frontend text using safe DOM APIs such as textContent.
+
+Do not expose unauthenticated hardware control endpoints.
+
+Do not use default production credentials.
+
+## 15. Environment Variables
+
+Create a .env.example file:
+
+```env
+NODE_ENV=development
+HOST=0.0.0.0
+PORT=3000
+
+APP_NAME=IoT Smart Switch
+APP_TIMEZONE=Asia/Kolkata
+
+DEVICE_ID=ESP32-001
+DEVICE_TOKEN=change-this-device-token
+
+HEARTBEAT_TIMEOUT_MS=15000
+COMMAND_TIMEOUT_MS=5000
+
+DATABASE_PATH=./storage/iot.sqlite
+
+SESSION_SECRET=replace-with-secure-secret
+
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=replace-with-secure-password
+```
+
+The device token must match the ESP32 firmware.
+
+Provide a secure administrator initialization command.
+
+## 16. Local Development
+
+Configure these commands:
+
+```bash
+npm install
+npm run dev
+npm start
+npm test
+```
+
+The application must be accessible at:
+
+```text
+http://localhost:3000
+```
+
+Express must serve the complete frontend directly from the public directory.
+
+Bind the development server to 0.0.0.0:3000 so the physical ESP32 can connect using the computer's LAN IP address.
+
+Do not require separate frontend installation, Vite or frontend compilation.
+
+## 17. VPS Deployment
+
+Create a PM2 ecosystem configuration.
+
+Use a single application instance in fork mode.
+
+Do not use cluster mode because the WebSocket device registry is stored in process memory.
+
+Provide deployment instructions for Ubuntu VPS using:
+
+- Node.js
+- PM2
+- Nginx or OpenResty
+- Let's Encrypt SSL
+- WebSocket reverse proxy
+- SQLite database backups
+
+Provide commands for:
+
+```bash
+npm ci --omit=dev
+pm2 start ecosystem.config.cjs
+pm2 save
+pm2 startup
+```
+
+Bind the production Node.js server to localhost behind the reverse proxy.
+
+Production ESP32 firmware will require certificate-validated WSS support. Do not disable TLS certificate validation.
+
+## 18. Testing
+
+Create an ESP32 simulator using Node.js and the ws package.
+
+The simulator must use the exact same communication protocol as the actual firmware.
+
+Test:
+
+1. Successful device registration.
+2. Invalid token rejection.
+3. Realtime online status.
+4. Realtime offline status.
+5. Heartbeat timeout.
+6. Switch ON acknowledgement.
+7. Switch OFF acknowledgement.
+8. Command timeout.
+9. Multiple browser synchronization.
+10. Device reconnection.
+11. Countdown timer execution.
+12. Daily schedule execution.
+13. Offline schedule failure.
+14. Timer persistence after restart.
+15. Duplicate device connection handling.
+16. Unauthorized hardware control rejection.
+17. Responsive layout at 320px, 375px, 768px, 1024px and 1440px.
+18. Browser WebSocket reconnection.
+19. Light and dark themes.
+
+## 19. Implementation Instructions
+
+First create an implementation plan, then implement the complete application.
+
+Do not stop after planning.
+
+Write all required files.
+
+Implement the backend and frontend in the same Node.js project.
+
+Do not create mock APIs, fake device statuses or placeholder functionality.
+
+Run the application and automated tests.
+
+Use the ESP32 simulator to verify realtime communication.
+
+Inspect the dashboard at mobile and desktop screen sizes.
+
+Resolve all errors.
+
+Create a complete README with installation, configuration, testing and deployment instructions.
+
+The final application must be lightweight, secure, fully responsive and ready for physical ESP32 integration.
+
+The complete application must run using a single Node.js process without any frontend framework or frontend build step.

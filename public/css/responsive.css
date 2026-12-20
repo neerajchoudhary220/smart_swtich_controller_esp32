@@ -1,0 +1,186 @@
+/* Responsive Breakpoints (Mobile-first from 320px up to 1440px+) */
+
+/* Mobile table stacked cards (< 700px) */
+@media (max-width: 699px) {
+  .activity-table thead {
+    display: none;
+  }
+
+  .activity-table,
+  .activity-table tbody,
+  .activity-table tr,
+  .activity-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .activity-table tr {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-muted);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .activity-table td {
+    border-bottom: none;
+    padding: 3px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: right;
+  }
+
+  .activity-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    flex-shrink: 0;
+    text-align: left;
+  }
+
+  .activity-table td[data-label="Message"] {
+    flex-direction: column;
+    text-align: left;
+  }
+}
+
+/* Very small phones (320px - 420px) */
+@media (max-width: 420px) {
+  .topbar-status-text-long {
+    display: none;
+  }
+
+  .telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .switch-meta-row {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    padding: 14px;
+  }
+}
+
+/* Larger phones & small tablets (>= 540px) */
+@media (min-width: 540px) {
+  .content {
+    padding: 18px 18px 28px;
+  }
+
+  .topbar {
+    padding: 8px 18px;
+  }
+
+  .toast-container {
+    left: auto;
+    right: 18px;
+    width: 340px;
+  }
+
+  .form-grid.cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filters-bar {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+
+  .list-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .list-card-main {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+/* Tablets (>= 768px) */
+@media (min-width: 768px) {
+  .topbar-clock {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .overview-grid {
+    grid-template-columns: 1.15fr 0.85fr;
+  }
+
+  .overview-span-full {
+    grid-column: 1 / -1;
+  }
+
+  .telemetry-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rgb-legend {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Laptops & Desktops (>= 1024px) */
+@media (min-width: 1024px) {
+  .app-shell {
+    flex-direction: row;
+  }
+
+  .sidebar {
+    display: flex;
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+
+  .main-area {
+    padding-bottom: 0;
+  }
+
+  .mobile-nav {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 24px;
+    height: var(--header-height);
+  }
+
+  .topbar-mobile-brand {
+    display: none;
+  }
+
+  .content {
+    padding: 24px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+
+  .telemetry-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .split-layout {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+}
+

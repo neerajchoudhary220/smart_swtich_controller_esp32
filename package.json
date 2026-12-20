@@ -1,0 +1,32 @@
+{
+  "name": "iot-smart-switch-controller",
+  "version": "1.0.0",
+  "description": "IoT Smart Switch Controller for ESP32 using Node.js, Express, native WebSockets, SQLite, and Vanilla JS",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "init-admin": "node scripts/init-admin.js",
+    "simulator": "node scripts/esp32-simulator.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "lucide": "^0.475.0",
+    "luxon": "^3.5.0",
+    "ws": "^8.18.0",
+    "zod": "^3.24.2"
+  },
+  "license": "MIT"
+}
+
