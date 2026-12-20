@@ -5,6 +5,7 @@ export function createActivityRepository(db) {
   `);
 
   const findByIdStmt = db.prepare('SELECT * FROM activity_logs WHERE id = ?');
+  const deleteByIdStmt = db.prepare('DELETE FROM activity_logs WHERE id = ?');
 
   function formatRow(row) {
     if (!row) {
@@ -84,6 +85,57 @@ export function createActivityRepository(db) {
           totalPages: Math.max(1, Math.ceil(totalRow.total / limit))
         }
       };
+    },
+
+    deleteById(id) {
+      return deleteByIdStmt.run(id).changes > 0;
+    },
+
+    deleteBulk({ all = false, olderThanIso, eventType, source, deviceId } = {}) {
+      let deleted = 0;
+
+      if (all && !olderThanIso && !eventType && !source && !deviceId) {
+        deleted = db.prepare('DELETE FROM activity_logs').run().changes;
+      } else {
+        const conditions = [];
+        const params = [];
+
+        if (olderThanIso) {
+          conditions.push('created_at < ?');
+          params.push(olderThanIso);
+        }
+        if (eventType) {
+          conditions.push('event_type = ?');
+          params.push(eventType);
+        }
+        if (source) {
+          conditions.push('source = ?');
+          params.push(source);
+        }
+        if (deviceId) {
+          conditions.push('device_id = ?');
+          params.push(deviceId);
+        }
+
+        if (conditions.length === 0) {
+          return 0;
+        }
+
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+        deleted = db.prepare(`DELETE FROM activity_logs ${whereClause}`).run(...params).changes;
+      }
+
+      // Reclaim SQLite disk space after full clear or large batch deletions
+      if (deleted > 0 && (all || deleted >= 100)) {
+        try {
+          db.pragma('wal_checkpoint(TRUNCATE)');
+          db.exec('VACUUM');
+        } catch {
+          // Ignore if DB is busy
+        }
+      }
+
+      return deleted;
     }
   };
 }

@@ -562,3 +562,85 @@ test('Pending timers persist across server restart and execute on schedule', asy
   }
 });
 
+test('Activity logs support single delete, older_than_days cleanup, and clear all', async () => {
+  const { dir, dbPath } = createTempDbPath();
+  const { instance, baseUrl, wsUrl } = await startTestApp(dbPath);
+  try {
+    const auth = await loginClient(baseUrl, 'admin', 'StrongPassword123!');
+    const browser = await connectBrowserWs(wsUrl, auth.cookie, baseUrl);
+    await browser.waitForEvent('device_snapshot');
+
+    // Seed 3 logs (1 old: 40 days ago, 2 recent)
+    const oldIso = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+    const recentIso = new Date().toISOString();
+    instance.db
+      .prepare('INSERT INTO activity_logs (device_id, event_type, message, source, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run('ESP32-001', 'switch_on', 'Old log entry', 'Manual', oldIso);
+    instance.db
+      .prepare('INSERT INTO activity_logs (device_id, event_type, message, source, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run('ESP32-001', 'switch_off', 'Recent log 1', 'Manual', recentIso);
+    instance.db
+      .prepare('INSERT INTO activity_logs (device_id, event_type, message, source, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run('ESP32-001', 'timer_created', 'Recent log 2', 'Timer', recentIso);
+
+    // 1. Reject bare DELETE without filter/all
+    const bareDel = await fetch(`${baseUrl}/api/activity-logs`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrfToken }
+    });
+    assert.equal(bareDel.status, 400);
+
+    // 2. Reject DELETE without CSRF token
+    const noCsrf = await fetch(`${baseUrl}/api/activity-logs?all=true`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie }
+    });
+    assert.equal(noCsrf.status, 403);
+
+    // 3. Delete older than 30 days -> removes only the 40-day-old entry
+    const oldDel = await fetch(`${baseUrl}/api/activity-logs?older_than_days=30`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrfToken }
+    });
+    assert.equal(oldDel.status, 200);
+    assert.equal((await oldDel.json()).data.deleted_count, 1);
+
+    // 4. Single delete by ID + verify 404 on repeat
+    const list1 = (await (await fetch(`${baseUrl}/api/activity-logs`, { headers: { Cookie: auth.cookie } })).json()).data;
+    assert.equal(list1.length, 2);
+    const idToDelete = list1[0].id;
+
+    const singleDel = await fetch(`${baseUrl}/api/activity-logs/${idToDelete}`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrfToken }
+    });
+    assert.equal(singleDel.status, 200);
+    const deletedEvt = await browser.waitForEvent('activity_deleted', (e) => e.deleted_id === idToDelete);
+    assert.equal(deletedEvt.deleted_count, 1);
+
+    const missingDel = await fetch(`${baseUrl}/api/activity-logs/${idToDelete}`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrfToken }
+    });
+    assert.equal(missingDel.status, 404);
+
+    // 5. Clear all remaining logs & verify empty
+    const clearRes = await fetch(`${baseUrl}/api/activity-logs?all=true`, {
+      method: 'DELETE',
+      headers: { Cookie: auth.cookie, 'X-CSRF-Token': auth.csrfToken }
+    });
+    assert.equal(clearRes.status, 200);
+    assert.equal((await clearRes.json()).data.deleted_count, 1);
+    const clearEvt = await browser.waitForEvent('activity_deleted', (e) => e.cleared_all === true);
+    assert.equal(clearEvt.cleared_all, true);
+
+    const listFinal = (await (await fetch(`${baseUrl}/api/activity-logs`, { headers: { Cookie: auth.cookie } })).json()).data;
+    assert.equal(listFinal.length, 0);
+
+    await browser.close();
+  } finally {
+    await instance.stop();
+    cleanupTempDir(dir);
+  }
+});
+

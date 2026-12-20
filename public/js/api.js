@@ -107,6 +107,18 @@ export const api = {
     const qs = query.toString();
     return request(`/api/activity-logs${qs ? `?${qs}` : ''}`);
   },
+  deleteActivityLog: (id) =>
+    request(`/api/activity-logs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  clearActivityLogs: (params = {}) => {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== '') {
+        query.set(k, String(v));
+      }
+    }
+    const qs = query.toString();
+    return request(`/api/activity-logs${qs ? `?${qs}` : ''}`, { method: 'DELETE' });
+  },
 
   // Settings
   getSettings: () => request('/api/settings')

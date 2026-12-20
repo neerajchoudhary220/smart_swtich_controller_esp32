@@ -1,47 +1,56 @@
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import express from 'express';
-import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
 
-import { loadConfig } from './config/index.js';
-import { initializeDatabase } from './database/db.js';
-import { createLogger } from './utils/logger.js';
+import { loadConfig } from "./config/index.js";
+import { initializeDatabase } from "./database/db.js";
+import { createLogger } from "./utils/logger.js";
 
-import { createUserRepository } from './repositories/user.repository.js';
-import { createSessionRepository } from './repositories/session.repository.js';
-import { createDeviceRepository } from './repositories/device.repository.js';
-import { createTimerRepository } from './repositories/timer.repository.js';
-import { createScheduleRepository } from './repositories/schedule.repository.js';
-import { createActivityRepository } from './repositories/activity.repository.js';
+import { createUserRepository } from "./repositories/user.repository.js";
+import { createSessionRepository } from "./repositories/session.repository.js";
+import { createDeviceRepository } from "./repositories/device.repository.js";
+import { createTimerRepository } from "./repositories/timer.repository.js";
+import { createScheduleRepository } from "./repositories/schedule.repository.js";
+import { createActivityRepository } from "./repositories/activity.repository.js";
 
-import { createActivityService } from './services/activity.service.js';
-import { createAuthService } from './services/auth.service.js';
-import { createDeviceService } from './services/device.service.js';
-import { createWebSocketService } from './services/websocket.service.js';
-import { createHeartbeatService } from './services/heartbeat.service.js';
-import { createSchedulerService } from './services/scheduler.service.js';
+import { createActivityService } from "./services/activity.service.js";
+import { createAuthService } from "./services/auth.service.js";
+import { createDeviceService } from "./services/device.service.js";
+import { createWebSocketService } from "./services/websocket.service.js";
+import { createHeartbeatService } from "./services/heartbeat.service.js";
+import { createSchedulerService } from "./services/scheduler.service.js";
 
-import { createAuthMiddleware } from './middleware/auth.middleware.js';
-import { requireCsrf } from './middleware/csrf.middleware.js';
-import { createRateLimiters } from './middleware/rate-limit.middleware.js';
-import { notFoundHandler, createErrorHandler } from './middleware/error.middleware.js';
+import { createAuthMiddleware } from "./middleware/auth.middleware.js";
+import { requireCsrf } from "./middleware/csrf.middleware.js";
+import { createRateLimiters } from "./middleware/rate-limit.middleware.js";
+import {
+  notFoundHandler,
+  createErrorHandler,
+} from "./middleware/error.middleware.js";
 
-import { createAuthController } from './controllers/auth.controller.js';
-import { createDeviceController } from './controllers/device.controller.js';
-import { createTimerController } from './controllers/timer.controller.js';
-import { createScheduleController } from './controllers/schedule.controller.js';
-import { createActivityController } from './controllers/activity.controller.js';
-import { createSettingsController } from './controllers/settings.controller.js';
+import { createAuthController } from "./controllers/auth.controller.js";
+import { createDeviceController } from "./controllers/device.controller.js";
+import { createTimerController } from "./controllers/timer.controller.js";
+import { createScheduleController } from "./controllers/schedule.controller.js";
+import { createActivityController } from "./controllers/activity.controller.js";
+import { createSettingsController } from "./controllers/settings.controller.js";
 
-import { createApiRouter } from './routes/index.js';
+import { createApiRouter } from "./routes/index.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const LUCIDE_DIST_DIR = path.join(ROOT_DIR, 'node_modules', 'lucide', 'dist', 'umd');
+const ROOT_DIR = path.resolve(__dirname, "..");
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+const LUCIDE_DIST_DIR = path.join(
+  ROOT_DIR,
+  "node_modules",
+  "lucide",
+  "dist",
+  "umd",
+);
 
 export function createApplication(configOverrides = {}) {
   const config = loadConfig(configOverrides);
@@ -63,7 +72,9 @@ export function createApplication(configOverrides = {}) {
   // Services
   const activityService = createActivityService({
     activityRepository,
-    onActivityCreated: (entry) => broadcast('activity_created', { activity: entry })
+    onActivityCreated: (entry) =>
+      broadcast("activity_created", { activity: entry }),
+    onActivityDeleted: (payload) => broadcast("activity_deleted", payload),
   });
 
   const authService = createAuthService({
@@ -71,14 +82,14 @@ export function createApplication(configOverrides = {}) {
     userRepository,
     sessionRepository,
     activityService,
-    logger
+    logger,
   });
 
   const deviceService = createDeviceService({
     config,
     deviceRepository,
     activityService,
-    logger
+    logger,
   });
   deviceService.setBroadcaster(broadcast);
   deviceService.seedDefaultDevice();
@@ -88,14 +99,14 @@ export function createApplication(configOverrides = {}) {
     authService,
     deviceService,
     activityService,
-    logger
+    logger,
   });
   broadcastFn = wsService.broadcastToBrowsers;
 
   const heartbeatService = createHeartbeatService({
     config,
     deviceService,
-    logger
+    logger,
   });
 
   const schedulerService = createSchedulerService({
@@ -105,14 +116,14 @@ export function createApplication(configOverrides = {}) {
     deviceService,
     activityService,
     logger,
-    broadcast
+    broadcast,
   });
 
   // Express app
   const app = express();
-  app.disable('x-powered-by');
+  app.disable("x-powered-by");
   if (config.isProduction) {
-    app.set('trust proxy', 1);
+    app.set("trust proxy", 1);
   }
 
   app.use(
@@ -123,20 +134,20 @@ export function createApplication(configOverrides = {}) {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:'],
-          connectSrc: ["'self'", 'ws:', 'wss:'],
+          imgSrc: ["'self'", "data:"],
+          connectSrc: ["'self'", "ws:", "wss:"],
           fontSrc: ["'self'"],
           objectSrc: ["'none'"],
           frameAncestors: ["'none'"],
-          upgradeInsecureRequests: config.isProduction ? [] : null
-        }
+          upgradeInsecureRequests: config.isProduction ? [] : null,
+        },
       },
-      crossOriginEmbedderPolicy: false
-    })
+      crossOriginEmbedderPolicy: false,
+    }),
   );
 
-  app.use(express.json({ limit: '64kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '64kb' }));
+  app.use(express.json({ limit: "64kb" }));
+  app.use(express.urlencoded({ extended: false, limit: "64kb" }));
   app.use(cookieParser());
 
   // Middleware & Controllers
@@ -151,9 +162,9 @@ export function createApplication(configOverrides = {}) {
   const settingsController = createSettingsController({ config, wsService });
 
   // API routes
-  app.use('/api', rateLimiters.apiLimiter);
+  app.use("/api", rateLimiters.apiLimiter);
   app.use(
-    '/api',
+    "/api",
     createApiRouter({
       authController,
       deviceController,
@@ -163,38 +174,38 @@ export function createApplication(configOverrides = {}) {
       settingsController,
       authMiddleware,
       csrfMiddleware: requireCsrf,
-      rateLimiters
-    })
+      rateLimiters,
+    }),
   );
 
   // Serve Lucide UMD bundle locally (zero CDN dependency, no build step)
   app.use(
-    '/vendor/lucide',
+    "/vendor/lucide",
     express.static(LUCIDE_DIST_DIR, {
-      maxAge: config.isProduction ? '7d' : 0,
-      index: false
-    })
+      maxAge: config.isProduction ? "7d" : 0,
+      index: false,
+    }),
   );
 
   // Protect main dashboard HTML route so unauthenticated visitors go straight to login
-  app.get(['/', '/index.html'], authMiddleware.requirePageAuth, (_req, res) => {
-    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+  app.get(["/", "/index.html"], authMiddleware.requirePageAuth, (_req, res) => {
+    res.sendFile(path.join(PUBLIC_DIR, "index.html"));
   });
 
-  app.get('/login.html', (req, res) => {
+  app.get("/login.html", (req, res) => {
     const rawToken = req.cookies?.[config.session.cookieName];
     if (rawToken && authService.validateSession(rawToken)) {
-      return res.redirect('/');
+      return res.redirect("/");
     }
-    return res.sendFile(path.join(PUBLIC_DIR, 'login.html'));
+    return res.sendFile(path.join(PUBLIC_DIR, "login.html"));
   });
 
   // Static frontend assets
   app.use(
     express.static(PUBLIC_DIR, {
       index: false,
-      maxAge: config.isProduction ? '1d' : 0
-    })
+      maxAge: config.isProduction ? "1d" : 0,
+    }),
   );
 
   app.use(notFoundHandler);
@@ -211,27 +222,32 @@ export function createApplication(configOverrides = {}) {
     heartbeatService.start();
     schedulerService.start();
 
-    sessionCleanupTimer = setInterval(() => {
-      try {
-        authService.cleanupExpiredSessions();
-      } catch (err) {
-        logger.debug('Session cleanup error', { error: err.message });
-      }
-    }, 15 * 60 * 1000);
+    sessionCleanupTimer = setInterval(
+      () => {
+        try {
+          authService.cleanupExpiredSessions();
+        } catch (err) {
+          logger.debug("Session cleanup error", { error: err.message });
+        }
+      },
+      15 * 60 * 1000,
+    );
     sessionCleanupTimer.unref?.();
 
     await new Promise((resolve, reject) => {
-      server.once('error', reject);
+      server.once("error", reject);
       server.listen(config.port, config.host, () => {
-        server.off('error', reject);
+        server.off("error", reject);
         resolve();
       });
     });
 
     const addr = server.address();
-    const port = typeof addr === 'object' && addr ? addr.port : config.port;
+    const port = typeof addr === "object" && addr ? addr.port : config.port;
     logger.info(`${config.appName} listening on http://${config.host}:${port}`);
-    logger.info(`WebSocket endpoint ready at ws://${config.host}:${port}${config.ws.path}`);
+    logger.info(
+      `WebSocket endpoint ready at ws://${config.host}:${port}${config.ws.path}`,
+    );
     return { port, host: config.host };
   }
 
@@ -268,10 +284,9 @@ export function createApplication(configOverrides = {}) {
       wsService,
       heartbeatService,
       schedulerService,
-      activityService
+      activityService,
     },
     start,
-    stop
+    stop,
   };
 }
-

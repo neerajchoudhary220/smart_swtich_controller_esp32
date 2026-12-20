@@ -207,6 +207,8 @@ Browser → Server events:
 | `PATCH` | `/api/schedules/:id/toggle` | Enable/disable schedule |
 | `DELETE` | `/api/schedules/:id` | Delete schedule |
 | `GET` | `/api/activity-logs` | Filtered & paginated activity logs |
+| `DELETE` | `/api/activity-logs/:id` | Delete a single activity log entry |
+| `DELETE` | `/api/activity-logs` | Bulk delete (`all=true`, `older_than_days`, `event_type`, `source`, or `device_id`) |
 | `GET` | `/api/settings` | Non-sensitive runtime settings |
 
 All state-changing endpoints (except `/api/auth/login`) require the `X-CSRF-Token` header.

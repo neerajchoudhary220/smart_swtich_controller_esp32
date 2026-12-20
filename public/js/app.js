@@ -140,6 +140,26 @@ function handleWsEvent(event) {
       }
       break;
 
+    case 'activity_deleted':
+      if (event.cleared_all) {
+        state.recentActivity = [];
+        renderRecentActivity(state);
+      } else if (event.deleted_id) {
+        state.recentActivity = state.recentActivity.filter((item) => item.id !== event.deleted_id);
+        renderRecentActivity(state);
+      } else {
+        api.getActivityLogs({ page: 1, limit: 8 })
+          .then((res) => {
+            state.recentActivity = res.data || [];
+            renderRecentActivity(state);
+          })
+          .catch(() => {});
+      }
+      if (state.activeView === 'activity') {
+        loadActivityLogs(state, state.activity.filters.page).catch(() => {});
+      }
+      break;
+
     default:
       break;
   }
