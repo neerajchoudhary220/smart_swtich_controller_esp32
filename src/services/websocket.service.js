@@ -109,6 +109,11 @@ export function createWebSocketService({
     });
 
     httpServer.on('upgrade', (req, socket, head) => {
+      // Prevent mid-upgrade TCP resets (e.g., ESP32 brownout) from throwing unhandled socket errors
+      socket.on('error', (err) => {
+        logger.debug('WebSocket upgrade socket error', { error: err.message });
+      });
+
       let pathname = '/';
       try {
         pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
@@ -119,6 +124,7 @@ export function createWebSocketService({
       }
 
       if (pathname !== config.ws.path) {
+        logger.debug('Rejected WebSocket upgrade for unknown path', { pathname });
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n');
         socket.destroy();
         return;
@@ -126,6 +132,8 @@ export function createWebSocketService({
 
       const origin = req.headers.origin;
       const hostHeader = req.headers.host;
+      const remoteIp = req.socket?.remoteAddress || null;
+      const requestedProtocol = req.headers['sec-websocket-protocol'] || null;
       const cookies = parseCookies(req.headers.cookie);
       const rawSessionToken = cookies[config.session.cookieName];
       const session = rawSessionToken ? authService.validateSession(rawSessionToken) : null;
@@ -135,7 +143,7 @@ export function createWebSocketService({
       const isEsp32DefaultOrigin = !session && typeof origin === 'string' && origin.toLowerCase() === 'file://';
 
       if (origin && !isEsp32DefaultOrigin && !isOriginAllowed(origin, hostHeader, config.allowedOrigins)) {
-        logger.warn('Rejected WebSocket upgrade due to disallowed Origin', { origin, host: hostHeader });
+        logger.warn('Rejected WebSocket upgrade due to disallowed Origin', { origin, host: hostHeader, remoteIp });
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
         return;
@@ -143,14 +151,22 @@ export function createWebSocketService({
 
       // If browser sent an Origin header, require a valid authenticated session cookie
       if (origin && !isEsp32DefaultOrigin && !session) {
-        logger.warn('Rejected unauthenticated browser WebSocket upgrade', { origin });
+        logger.warn('Rejected unauthenticated browser WebSocket upgrade', { origin, remoteIp });
         socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
         socket.destroy();
         return;
       }
 
+      if (!session) {
+        logger.debug('Upgrading potential device WebSocket connection', {
+          remoteIp,
+          origin: origin || null,
+          requestedProtocol
+        });
+      }
+
       wss.handleUpgrade(req, socket, head, (ws) => {
-        wss.emit('connection', ws, req, { session, hasOrigin: Boolean(origin) });
+        wss.emit('connection', ws, req, { session, hasOrigin: Boolean(origin), requestedProtocol });
       });
     });
 
@@ -220,6 +236,7 @@ export function createWebSocketService({
   function handlePotentialDeviceConnection(ws, remoteIp) {
     ws.__role = 'unauthenticated';
     ws.__deviceId = null;
+    ws.__connectedAtMs = Date.now();
 
     const authTimer = setTimeout(() => {
       if (ws.__role !== 'device') {
@@ -359,13 +376,38 @@ export function createWebSocketService({
       sendJson(ws, { type: 'error', code: 'UNKNOWN_TYPE', message: `Unsupported message type: ${parsed.type}` });
     });
 
+    ws.on('ping', () => {
+      if (ws.__role === 'device' && ws.__deviceId) {
+        deviceService.touchHeartbeat(ws.__deviceId, ws);
+      }
+    });
+
+    ws.on('pong', () => {
+      if (ws.__role === 'device' && ws.__deviceId) {
+        deviceService.touchHeartbeat(ws.__deviceId, ws);
+      }
+    });
+
     ws.on('close', (code, reasonBuf) => {
       clearTimeout(authTimer);
+      const sessionDurationMs = Date.now() - (ws.__connectedAtMs || Date.now());
       if (ws.__role === 'device' && ws.__deviceId) {
         if (ws.__replacedByNewConnection) {
+          logger.info('Closed superseded device socket (newer session remains online)', {
+            deviceId: ws.__deviceId,
+            code,
+            sessionDurationMs
+          });
           return;
         }
         const reason = reasonBuf?.toString('utf8') || `Socket closed (${code})`;
+        logger.info('Device WebSocket closed', {
+          deviceId: ws.__deviceId,
+          code,
+          reason,
+          remoteIp,
+          sessionDurationMs
+        });
         deviceService.handleDeviceDisconnected(ws.__deviceId, ws, {
           reason,
           eventType: 'device_disconnected'
@@ -374,7 +416,11 @@ export function createWebSocketService({
     });
 
     ws.on('error', (err) => {
-      logger.debug('Device WebSocket error', { deviceId: ws.__deviceId, error: err.message });
+      logger.warn('Device WebSocket transport error', {
+        deviceId: ws.__deviceId,
+        remoteIp,
+        error: err.message
+      });
     });
   }
 

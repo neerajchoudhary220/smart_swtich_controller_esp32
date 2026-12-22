@@ -322,6 +322,16 @@ test('Device registration, invalid token rejection, multi-browser sync, and reco
 
     assert.equal(instance.services.deviceService.isDeviceOnline('ESP32-001'), true);
 
+    // Verify replaced_previous metadata was recorded on duplicate connection
+    const dupLogs = (
+      await (
+        await fetch(`${baseUrl}/api/activity-logs?event_type=device_connected&limit=5`, {
+          headers: { Cookie: auth.cookie }
+        })
+      ).json()
+    ).data;
+    assert.ok(dupLogs.some((l) => l.metadata?.replaced_previous === true));
+
     // Disconnect active socket -> device offline immediately
     sim2.disconnect();
     const off1 = await browser1.waitForEvent('device_offline');

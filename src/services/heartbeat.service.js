@@ -6,18 +6,29 @@ export function createHeartbeatService({ config, deviceService, logger }) {
     const liveDevices = deviceService.getLiveConnections();
 
     for (const [deviceId, entry] of [...liveDevices.entries()]) {
+      const ws = entry.ws;
+
+      // Immediately evict stale sockets that are already closing/closed
+      if (!ws || ws.readyState !== 1) {
+        logger.warn(`Evicting non-open socket for device ${deviceId} (readyState=${ws?.readyState ?? 'none'})`);
+        deviceService.handleDeviceDisconnected(deviceId, ws, {
+          reason: `Stale socket state (${ws?.readyState ?? 'none'})`,
+          eventType: 'device_disconnected'
+        });
+        continue;
+      }
+
       const elapsed = now - entry.lastHeartbeatAt;
       if (elapsed > config.heartbeatTimeoutMs) {
         logger.warn(
           `Heartbeat timeout for device ${deviceId} (${elapsed}ms elapsed, limit ${config.heartbeatTimeoutMs}ms)`
         );
-        const staleWs = entry.ws;
-        deviceService.handleDeviceDisconnected(deviceId, staleWs, {
+        deviceService.handleDeviceDisconnected(deviceId, ws, {
           reason: `Heartbeat timeout (${Math.round(elapsed / 1000)}s)`,
           eventType: 'heartbeat_timeout'
         });
         try {
-          staleWs.terminate();
+          ws.terminate();
         } catch {
           // Ignore terminate error
         }

@@ -60,7 +60,7 @@ export function createDeviceService({
       ip_address: dbRow.ip_address,
       wifi_ssid: dbRow.wifi_ssid,
       rssi: dbRow.rssi,
-      uptime: online ? dbRow.uptime : dbRow.uptime,
+      uptime: dbRow.uptime,
       last_seen_at: dbRow.last_seen_at,
       connected_at: online ? live.connectedAt : null,
       pending_command: pendingCommand,
@@ -133,7 +133,8 @@ export function createDeviceService({
 
     // Handle duplicate connection cleanly: replace map entry BEFORE closing old socket
     const existing = liveDevices.get(deviceId);
-    if (existing && existing.ws && existing.ws !== ws) {
+    const replacedPrevious = Boolean(existing && existing.ws && existing.ws !== ws);
+    if (replacedPrevious) {
       logger.warn(`Replacing duplicate active connection for device ${deviceId}`);
       existing.ws.__replacedByNewConnection = true;
       // Fail any pending commands on the old socket
@@ -164,6 +165,16 @@ export function createDeviceService({
       });
     }
 
+    logger.info('Device registered and marked online', {
+      deviceId,
+      ip: payload.ip || null,
+      ssid: payload.ssid || null,
+      rssi: payload.rssi ?? null,
+      firmware: payload.firmware || null,
+      state: reportedState ?? null,
+      replacedPrevious
+    });
+
     activityService.record({
       deviceId,
       eventType: 'device_connected',
@@ -174,7 +185,8 @@ export function createDeviceService({
         ssid: payload.ssid || null,
         rssi: payload.rssi ?? null,
         firmware: payload.firmware || null,
-        state: reportedState ?? null
+        state: reportedState ?? null,
+        replaced_previous: replacedPrevious
       }
     });
 
@@ -207,6 +219,15 @@ export function createDeviceService({
     const row = deviceRepository.findByDeviceId(deviceId);
     const view = row ? buildDeviceView(row) : { device_id: deviceId, online: false };
     broadcaster('device_offline', { device: view, reason });
+    return true;
+  }
+
+  function touchHeartbeat(deviceId, ws) {
+    const live = liveDevices.get(deviceId);
+    if (!live || (ws && live.ws !== ws)) {
+      return false;
+    }
+    live.lastHeartbeatAt = Date.now();
     return true;
   }
 
@@ -507,6 +528,7 @@ export function createDeviceService({
     getLiveConnections,
     handleDeviceRegistered,
     handleDeviceDisconnected,
+    touchHeartbeat,
     handleHeartbeat,
     handleStateChanged,
     requestSwitchState,

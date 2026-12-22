@@ -7,4 +7,5 @@ logs/
 *.log
 .DS_Store
 Thumbs.db
+smart-switch.c
 
