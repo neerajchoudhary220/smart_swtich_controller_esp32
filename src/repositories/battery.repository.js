@@ -80,7 +80,7 @@ export function createBatteryRepository(db) {
     return {
       ...row,
       battery_level: Number(row.battery_level),
-      is_charging: Boolean(row.is_charging),
+      is_charging: Boolean(row.is_charging)
     };
   }
 
@@ -90,7 +90,7 @@ export function createBatteryRepository(db) {
       ...row,
       battery_threshold: Number(row.battery_threshold),
       action: Number(row.action),
-      enabled: Boolean(row.enabled),
+      enabled: Boolean(row.enabled)
     };
   }
 
@@ -100,7 +100,7 @@ export function createBatteryRepository(db) {
       id: row.id,
       enabled: Boolean(row.enabled),
       stale_timeout_seconds: Number(row.stale_timeout_seconds),
-      updated_at: row.updated_at,
+      updated_at: row.updated_at
     };
   }
 
@@ -114,14 +114,7 @@ export function createBatteryRepository(db) {
       return formatBattery(findBatteryByDeviceIdStmt.get(deviceId));
     },
 
-    upsertBattery({
-      deviceId,
-      deviceName,
-      batteryLevel,
-      isCharging,
-      lastReceivedAt,
-      nowIso,
-    }) {
+    upsertBattery({ deviceId, deviceName, batteryLevel, isCharging, lastReceivedAt, nowIso }) {
       upsertBatteryStmt.run(
         deviceId,
         deviceName,
@@ -129,7 +122,7 @@ export function createBatteryRepository(db) {
         isCharging ? 1 : 0,
         lastReceivedAt,
         nowIso,
-        nowIso,
+        nowIso
       );
       return formatBattery(findBatteryByDeviceIdStmt.get(deviceId));
     },
@@ -159,7 +152,7 @@ export function createBatteryRepository(db) {
       batteryThreshold,
       action,
       enabled,
-      nowIso,
+      nowIso
     }) {
       const info = insertRuleStmt.run(
         name,
@@ -170,7 +163,7 @@ export function createBatteryRepository(db) {
         action ? 1 : 0,
         enabled ? 1 : 0,
         nowIso,
-        nowIso,
+        nowIso
       );
       return formatRule(findRuleByIdStmt.get(info.lastInsertRowid));
     },
@@ -185,7 +178,7 @@ export function createBatteryRepository(db) {
         fields.action ? 1 : 0,
         fields.enabled ? 1 : 0,
         nowIso,
-        id,
+        id
       );
       return formatRule(findRuleByIdStmt.get(id));
     },
@@ -212,6 +205,7 @@ export function createBatteryRepository(db) {
     updateSettings({ enabled, staleTimeoutSeconds, nowIso }) {
       updateSettingsStmt.run(enabled ? 1 : 0, staleTimeoutSeconds, nowIso);
       return formatSettings(findSettingsStmt.get());
-    },
+    }
   };
 }
+
