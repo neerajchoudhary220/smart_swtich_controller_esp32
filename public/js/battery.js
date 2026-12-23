@@ -52,7 +52,8 @@ function computeFreshness(isoString, staleTimeoutSeconds, nowMs = Date.now()) {
 
 export function renderBatteryMonitor(state) {
   const tz = state.timezone || 'Asia/Kolkata';
-  const mobile = state.battery.devices?.[0] || null;
+  const devices = state.battery.devices || [];
+  const mobile = devices[0] || null;
   const settings = state.battery.settings;
   const espDevice = state.device;
 
@@ -67,6 +68,7 @@ export function renderBatteryMonitor(state) {
   const autoStatusEl = document.getElementById('battery-automation-status');
   const masterToggle = document.getElementById('battery-master-toggle');
   const staleInput = document.getElementById('battery-stale-timeout');
+  const multiDevicesEl = document.getElementById('battery-all-devices-list');
 
   if (!fillEl) return;
 
@@ -100,6 +102,26 @@ export function renderBatteryMonitor(state) {
     lastSeenEl.textContent = formatDateTime(mobile.last_received_at, tz);
   }
 
+  // Show all known mobile device IDs when more than one row exists (helps catch ID mismatches!)
+  if (multiDevicesEl) {
+    clearChildren(multiDevicesEl);
+    multiDevicesEl.classList.toggle('hidden', devices.length <= 1);
+    if (devices.length > 1) {
+      for (const dev of devices) {
+        const fresh = freshnessLabel(dev.freshness_status);
+        multiDevicesEl.appendChild(
+          el('div', { className: 'meta-box', style: 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;' }, [
+            el('div', {}, [
+              el('span', { className: 'mono', style: 'font-weight:700;font-size:12.5px;', text: dev.device_id }),
+              el('span', { style: 'font-size:12px;color:var(--text-muted);margin-left:8px;', text: `${dev.battery_level}% · ${formatTimeAgo(dev.last_received_at)}` })
+            ]),
+            el('span', { className: `badge ${fresh.cls}`, text: fresh.text })
+          ])
+        );
+      }
+    }
+  }
+
   if (!espDevice) {
     espStateEl.textContent = 'Unknown';
   } else if (!espDevice.online) {
@@ -129,11 +151,23 @@ export function tickBatteryFreshness(state) {
   const nowMs = Date.now();
   const tz = state.timezone || 'Asia/Kolkata';
   const staleSec = state.battery.settings?.stale_timeout_seconds || 300;
-  const mobile = state.battery.devices?.[0] || null;
-  const status = computeFreshness(mobile?.last_received_at, staleSec, nowMs);
+  const devices = state.battery.devices || [];
+  let anyStatusChanged = false;
 
-  if (mobile) {
-    mobile.freshness_status = status;
+  for (const dev of devices) {
+    const nextStatus = computeFreshness(dev.last_received_at, staleSec, nowMs);
+    if (dev.freshness_status !== nextStatus) {
+      dev.freshness_status = nextStatus;
+      anyStatusChanged = true;
+    }
+  }
+
+  const mobile = devices[0] || null;
+  const status = mobile ? mobile.freshness_status : 'no_data';
+
+  // Keep rule badges synced if any mobile transitioned between Active and Stale
+  if (anyStatusChanged) {
+    renderBatteryRules(state);
   }
 
   // Overview compact tile
@@ -256,15 +290,26 @@ export function renderBatteryRules(state) {
     const evalState = rule.evaluation;
     const matched = Boolean(evalState?.matched);
     const matchingMobile = (state.battery.devices || []).find((d) => d.device_id === rule.mobile_device_id);
+    const activeOtherMobile = (state.battery.devices || []).find(
+      (d) => d.device_id !== rule.mobile_device_id && d.freshness_status === 'recent'
+    );
 
     let evalBadgeText = 'Not matched';
     let evalBadgeClass = 'rule-eval-badge idle';
+    let mismatchHint = '';
+
     if (!rule.enabled) {
       evalBadgeText = 'Disabled';
     } else if (!matchingMobile) {
       evalBadgeText = `No data (${rule.mobile_device_id})`;
+      if (activeOtherMobile) {
+        mismatchHint = `Active phone ID is "${activeOtherMobile.device_id}" (${activeOtherMobile.battery_level}%). Update Mobile Device ID to match.`;
+      }
     } else if (matchingMobile.freshness_status === 'stale') {
-      evalBadgeText = 'Stale data';
+      evalBadgeText = `Stale (${rule.mobile_device_id} · ${formatTimeAgo(matchingMobile.last_received_at)})`;
+      if (activeOtherMobile) {
+        mismatchHint = `Active phone ID is "${activeOtherMobile.device_id}" (${activeOtherMobile.battery_level}%). This rule points to stale ID "${rule.mobile_device_id}".`;
+      }
     } else if (matched && evalState?.triggered) {
       evalBadgeText = 'Satisfied · Triggered';
       evalBadgeClass = 'rule-eval-badge matched';
@@ -309,7 +354,13 @@ export function renderBatteryRules(state) {
               text: isOn ? 'Switch ON' : 'Switch OFF'
             }),
             el('span', { className: 'mono', text: `${rule.mobile_device_id} → ${rule.target_device_id}` })
-          ])
+          ]),
+          mismatchHint
+            ? el('div', {
+                style: 'font-size:11.5px;color:var(--warning);font-weight:600;margin-top:6px;',
+                text: mismatchHint
+              })
+            : null
         ]),
         el('div', { className: 'list-card-actions' }, [
           el('label', { className: 'toggle-switch', title: rule.enabled ? 'Enabled' : 'Disabled' }, [

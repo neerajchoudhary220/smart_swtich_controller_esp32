@@ -191,6 +191,7 @@ function handleWsEvent(event) {
           state.battery.devices.unshift(event.device);
         }
         renderBatteryMonitor(state);
+        renderBatteryRules(state);
       }
       break;
 
