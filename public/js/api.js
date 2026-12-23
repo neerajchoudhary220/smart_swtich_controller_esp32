@@ -122,6 +122,9 @@ export const api = {
 
   // Settings
   getSettings: () => request('/api/settings'),
+  getStorageStats: () => request('/api/settings/storage'),
+  cleanupData: (payload) =>
+    request('/api/settings/cleanup', { method: 'POST', body: payload }),
 
   // Battery Automation
   getBatteryDevices: () => request('/api/battery/devices'),

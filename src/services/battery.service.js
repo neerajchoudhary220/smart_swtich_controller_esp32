@@ -503,6 +503,13 @@ export function createBatteryService({
     }
   }
 
+  function clearRuntimeState() {
+    matchedMap.clear();
+    ruleEvaluations.clear();
+    staleNotifiedSet.clear();
+    primeEdgeStates();
+  }
+
   return {
     initialize,
     shutdown,
@@ -516,6 +523,7 @@ export function createBatteryService({
     toggleRule,
     deleteRule,
     updateSettings,
-    checkStaleDevices
+    checkStaleDevices,
+    clearRuntimeState
   };
 }

@@ -4,7 +4,7 @@ import { renderDeviceOverview, bindSwitchControl } from './device.js';
 import { renderTimers, loadTimers, bindTimerForm, tickTimerCountdowns } from './timers.js';
 import { renderSchedules, loadSchedules, bindScheduleForm } from './schedules.js';
 import { renderRecentActivity, loadActivityLogs, bindActivityControls } from './activity.js';
-import { renderSettings, loadSettings } from './settings.js';
+import { renderSettings, loadSettings, bindSettingsControls } from './settings.js';
 import {
   renderBatteryMonitor,
   renderBatteryRules,
@@ -32,6 +32,7 @@ const state = {
     filters: { search: '', event_type: '', source: '', page: 1 }
   },
   settings: null,
+  storage: null,
   battery: {
     devices: [],
     rules: [],
@@ -139,8 +140,16 @@ function handleWsEvent(event) {
       upsertTimerInState(event.timer);
       break;
 
+    case 'timers_bulk_cleared':
+      loadTimers(state).catch(() => {});
+      break;
+
     case 'schedule_updated':
-      upsertScheduleInState(event.schedule, event.deleted_id);
+      if (!event.schedule && !event.deleted_id) {
+        loadSchedules(state).catch(() => {});
+      } else {
+        upsertScheduleInState(event.schedule, event.deleted_id);
+      }
       break;
 
     case 'activity_created':
@@ -317,6 +326,7 @@ async function bootstrap() {
   bindScheduleForm(state);
   bindBatteryControls(state);
   bindActivityControls(state);
+  bindSettingsControls(state);
 
   // Verify authenticated session & acquire CSRF token
   try {

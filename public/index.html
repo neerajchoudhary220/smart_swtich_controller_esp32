@@ -766,6 +766,35 @@
                   </div>
                 </div>
               </article>
+
+              <!-- Data Cleanup & Storage Management -->
+              <article class="card" style="grid-column: 1 / -1;" aria-labelledby="cleanup-card-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="cleanup-card-title">
+                      <i data-lucide="trash-2"></i>
+                      <span>Data Cleanup & Storage</span>
+                    </h2>
+                    <p class="card-subtitle">Clear old timers, schedules, rules, devices, and logs to free SQLite space</p>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="badge badge-info tabular" id="storage-db-size-badge">DB: —</span>
+                    <button type="button" class="btn btn-sm" id="storage-refresh-btn">
+                      <i data-lucide="refresh-cw"></i>
+                      <span>Refresh</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="kv-list" id="storage-cleanup-list"></div>
+
+                <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px;">
+                  <button type="button" class="btn btn-danger btn-sm" id="cleanup-all-old-btn">
+                    <i data-lucide="sparkles"></i>
+                    <span>Clear All Old Data (Safe)</span>
+                  </button>
+                </div>
+              </article>
             </div>
           </section>
         </main>

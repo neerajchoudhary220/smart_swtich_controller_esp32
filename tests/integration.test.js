@@ -654,3 +654,98 @@ test('Activity logs support single delete, older_than_days cleanup, and clear al
   }
 });
 
+test('Settings storage stats and safe bulk cleanup preserve active ESP32, pending timers, and session', async () => {
+  const { dir, dbPath } = createTempDbPath();
+  const { instance, baseUrl } = await startTestApp(dbPath);
+  try {
+    const auth = await loginClient(baseUrl, 'admin', 'StrongPassword123!');
+    const headers = {
+      'Content-Type': 'application/json',
+      Cookie: auth.cookie,
+      'X-CSRF-Token': auth.csrfToken
+    };
+
+    const nowIso = new Date().toISOString();
+    const pastIso = new Date(Date.now() - 3600 * 1000).toISOString();
+    const futureIso = new Date(Date.now() + 3600 * 1000).toISOString();
+
+    // Seed mixed records
+    instance.db
+      .prepare("INSERT INTO devices (device_id, device_name, last_confirmed_state, created_at, updated_at) VALUES (?, ?, 0, ?, ?)")
+      .run('OLD-ESP-999', 'Old Test ESP32', nowIso, nowIso);
+    instance.db
+      .prepare("INSERT INTO timers (device_id, name, action, execute_at, status, created_at, updated_at) VALUES (?, ?, 0, ?, 'executed', ?, ?)")
+      .run('ESP32-001', 'Done Timer', pastIso, nowIso, nowIso);
+    instance.db
+      .prepare("INSERT INTO timers (device_id, name, action, execute_at, status, created_at, updated_at) VALUES (?, ?, 1, ?, 'pending', ?, ?)")
+      .run('ESP32-001', 'Keep Pending', futureIso, nowIso, nowIso);
+    instance.db
+      .prepare("INSERT INTO mobile_batteries (device_id, device_name, battery_level, is_charging, last_received_at, created_at, updated_at) VALUES (?, ?, 55, 0, ?, ?, ?)")
+      .run('old-mobile', 'Old Phone', pastIso, nowIso, nowIso);
+    instance.db
+      .prepare("INSERT INTO battery_automation_rules (name, mobile_device_id, target_device_id, comparison_operator, battery_threshold, action, enabled, created_at, updated_at) VALUES (?, '*', 'ESP32-001', '>=', 90, 0, 0, ?, ?)")
+      .run('Disabled Rule', nowIso, nowIso);
+    instance.db
+      .prepare("INSERT INTO battery_automation_rules (name, mobile_device_id, target_device_id, comparison_operator, battery_threshold, action, enabled, created_at, updated_at) VALUES (?, '*', 'ESP32-001', '<=', 20, 1, 1, ?, ?)")
+      .run('Active Rule', nowIso, nowIso);
+
+    // 1. Check empty payload rejected (400) & missing CSRF rejected (403)
+    const emptyRes = await fetch(`${baseUrl}/api/settings/cleanup`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({})
+    });
+    assert.equal(emptyRes.status, 400);
+
+    const noCsrf = await fetch(`${baseUrl}/api/settings/cleanup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: auth.cookie },
+      body: JSON.stringify({ finished_timers: true })
+    });
+    assert.equal(noCsrf.status, 403);
+
+    // 2. Check storage stats counts
+    const stats = (await (await fetch(`${baseUrl}/api/settings/storage`, { headers: { Cookie: auth.cookie } })).json()).data;
+    assert.ok(stats.database_size_bytes > 0);
+    assert.equal(stats.counts.finished_timers, 1);
+    assert.equal(stats.counts.all_timers, 2);
+    assert.equal(stats.counts.mobile_batteries, 1);
+    assert.equal(stats.counts.disabled_battery_rules, 1);
+    assert.equal(stats.counts.all_battery_rules, 2);
+    assert.equal(stats.counts.old_esp_devices, 1);
+
+    // 3. Run safe old-data cleanup
+    const cleanRes = await fetch(`${baseUrl}/api/settings/cleanup`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        finished_timers: true,
+        mobile_batteries: true,
+        disabled_battery_rules: true,
+        old_esp_devices: true,
+        activity_logs: true,
+        expired_sessions: true
+      })
+    });
+    assert.equal(cleanRes.status, 200);
+    const cleanBody = (await cleanRes.json()).data;
+    assert.equal(cleanBody.deleted.finished_timers, 1);
+    assert.equal(cleanBody.deleted.mobile_batteries, 1);
+    assert.equal(cleanBody.deleted.disabled_battery_rules, 1);
+    assert.equal(cleanBody.deleted.old_esp_devices, 1);
+
+    // 4. Verify active session, configured ESP32, pending timer, and enabled rule are intact
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: auth.cookie } });
+    assert.equal(meRes.status, 200);
+    const afterStats = cleanBody.storage.counts;
+    assert.equal(afterStats.all_timers, 1);
+    assert.equal(afterStats.all_battery_rules, 1);
+    assert.equal(afterStats.old_esp_devices, 0);
+    assert.equal(afterStats.mobile_batteries, 0);
+    assert.equal(afterStats.activity_logs, 0);
+  } finally {
+    await instance.stop();
+    cleanupTempDir(dir);
+  }
+});
+

@@ -24,6 +24,7 @@ import { createBatteryService } from './services/battery.service.js';
 import { createWebSocketService } from './services/websocket.service.js';
 import { createHeartbeatService } from './services/heartbeat.service.js';
 import { createSchedulerService } from './services/scheduler.service.js';
+import { createMaintenanceService } from './services/maintenance.service.js';
 
 import { createAuthMiddleware } from './middleware/auth.middleware.js';
 import { createBatteryTokenMiddleware } from './middleware/battery-auth.middleware.js';
@@ -123,6 +124,14 @@ export function createApplication(configOverrides = {}) {
     broadcast
   });
 
+  const maintenanceService = createMaintenanceService({
+    db,
+    config,
+    deviceService,
+    batteryService,
+    broadcast
+  });
+
   // Express app
   const app = express();
   app.disable('x-powered-by');
@@ -164,7 +173,7 @@ export function createApplication(configOverrides = {}) {
   const timerController = createTimerController({ schedulerService });
   const scheduleController = createScheduleController({ schedulerService });
   const activityController = createActivityController({ activityService });
-  const settingsController = createSettingsController({ config, wsService });
+  const settingsController = createSettingsController({ config, wsService, maintenanceService });
   const batteryController = createBatteryController({ batteryService });
 
   // API routes

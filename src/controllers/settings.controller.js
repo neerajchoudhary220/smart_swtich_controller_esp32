@@ -2,7 +2,7 @@ import path from 'node:path';
 import { sendSuccess } from '../utils/response.js';
 import { nowUtcIso } from '../utils/time.js';
 
-export function createSettingsController({ config, wsService }) {
+export function createSettingsController({ config, wsService, maintenanceService }) {
   return {
     get(_req, res) {
       return sendSuccess(res, {
@@ -22,7 +22,19 @@ export function createSettingsController({ config, wsService }) {
         database_file: path.basename(config.databasePath),
         ws_path: config.ws.path
       });
+    },
+
+    getStorage(_req, res) {
+      return sendSuccess(res, maintenanceService.getStorageStats());
+    },
+
+    cleanup(req, res, next) {
+      try {
+        const result = maintenanceService.cleanupData(req.body);
+        return sendSuccess(res, result);
+      } catch (err) {
+        return next(err);
+      }
     }
   };
 }
-
