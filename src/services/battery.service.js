@@ -1,21 +1,35 @@
-import { nowUtcIso } from '../utils/time.js';
-import { ConflictError, NotFoundError } from '../utils/errors.js';
+import { nowUtcIso } from "../utils/time.js";
+import { ConflictError, NotFoundError } from "../utils/errors.js";
 
 function evaluateCondition(level, operator, threshold) {
   switch (operator) {
-    case '>':  return level > threshold;
-    case '>=': return level >= threshold;
-    case '<':  return level < threshold;
-    case '<=': return level <= threshold;
-    case '==': return level === threshold;
-    default:   return false;
+    case ">":
+      return level > threshold;
+    case ">=":
+      return level >= threshold;
+    case "<":
+      return level < threshold;
+    case "<=":
+      return level <= threshold;
+    case "==":
+      return level === threshold;
+    default:
+      return false;
   }
 }
 
 function rulesOverlap(ruleA, ruleB) {
   for (let level = 0; level <= 100; level += 1) {
-    const a = evaluateCondition(level, ruleA.comparison_operator, ruleA.battery_threshold);
-    const b = evaluateCondition(level, ruleB.comparison_operator, ruleB.battery_threshold);
+    const a = evaluateCondition(
+      level,
+      ruleA.comparison_operator,
+      ruleA.battery_threshold,
+    );
+    const b = evaluateCondition(
+      level,
+      ruleB.comparison_operator,
+      ruleB.battery_threshold,
+    );
     if (a && b) {
       return level;
     }
@@ -34,18 +48,24 @@ function isFresh(lastReceivedAt, staleTimeoutSeconds, nowMs = Date.now()) {
   return nowMs - ts <= staleTimeoutSeconds * 1000;
 }
 
-function getFreshnessStatus(lastReceivedAt, staleTimeoutSeconds, nowMs = Date.now()) {
+function getFreshnessStatus(
+  lastReceivedAt,
+  staleTimeoutSeconds,
+  nowMs = Date.now(),
+) {
   if (!lastReceivedAt) {
-    return 'no_data';
+    return "no_data";
   }
-  return isFresh(lastReceivedAt, staleTimeoutSeconds, nowMs) ? 'recent' : 'stale';
+  return isFresh(lastReceivedAt, staleTimeoutSeconds, nowMs)
+    ? "recent"
+    : "stale";
 }
 
 export function createBatteryService({
   config,
   batteryRepository,
   deviceService,
-  broadcast = () => {}
+  broadcast = () => {},
 }) {
   // In-memory edge-trigger tracking (never persisted, resets cleanly on restart)
   const matchedMap = new Map(); // ruleId -> boolean
@@ -69,20 +89,31 @@ export function createBatteryService({
       transitioned: false,
       waiting_to_rearm: matched,
       evaluated_at: nowUtcIso(),
-      triggered: false
+      triggered: false,
     };
   }
 
+  function getCurrentMobile() {
+    return batteryRepository.listBatteries()[0] || null;
+  }
+
   function primeSingleRule(rule, settings = getSettings(), nowMs = Date.now()) {
-    const mobile = batteryRepository.findBatteryByDeviceId(rule.mobile_device_id);
-    if (rule.enabled && mobile && isFresh(mobile.last_received_at, settings.stale_timeout_seconds, nowMs)) {
+    const mobile = getCurrentMobile();
+    if (
+      rule.enabled &&
+      mobile &&
+      isFresh(mobile.last_received_at, settings.stale_timeout_seconds, nowMs)
+    ) {
       const matched = evaluateCondition(
         mobile.battery_level,
         rule.comparison_operator,
-        rule.battery_threshold
+        rule.battery_threshold,
       );
       matchedMap.set(rule.id, matched);
-      ruleEvaluations.set(rule.id, buildPrimedEvaluation(rule, mobile, matched));
+      ruleEvaluations.set(
+        rule.id,
+        buildPrimedEvaluation(rule, mobile, matched),
+      );
       return matched;
     }
     matchedMap.set(rule.id, false);
@@ -105,7 +136,10 @@ export function createBatteryService({
   }
 
   function initialize() {
-    const defaultTimeoutSeconds = Math.max(1, Math.round(config.battery.staleTimeoutMs / 1000));
+    const defaultTimeoutSeconds = Math.max(
+      1,
+      Math.round(config.battery.staleTimeoutMs / 1000),
+    );
     batteryRepository.ensureSettings(defaultTimeoutSeconds, nowUtcIso());
 
     // Prime edge state from latest stored readings WITHOUT firing any hardware commands on restart
@@ -120,7 +154,10 @@ export function createBatteryService({
     const settings = getSettings();
     return {
       ...row,
-      freshness_status: getFreshnessStatus(row.last_received_at, settings.stale_timeout_seconds)
+      freshness_status: getFreshnessStatus(
+        row.last_received_at,
+        settings.stale_timeout_seconds,
+      ),
     };
   }
 
@@ -128,14 +165,17 @@ export function createBatteryService({
     if (!rule) return null;
     return {
       ...rule,
-      evaluation: ruleEvaluations.get(rule.id) || null
+      evaluation: ruleEvaluations.get(rule.id) || null,
     };
   }
 
   function getSettings() {
     const existing = batteryRepository.getSettings();
     if (existing) return existing;
-    const defaultTimeoutSeconds = Math.max(1, Math.round(config.battery.staleTimeoutMs / 1000));
+    const defaultTimeoutSeconds = Math.max(
+      1,
+      Math.round(config.battery.staleTimeoutMs / 1000),
+    );
     return batteryRepository.ensureSettings(defaultTimeoutSeconds, nowUtcIso());
   }
 
@@ -152,7 +192,7 @@ export function createBatteryService({
       server_time: nowUtcIso(),
       devices: listDevices(),
       rules: listRules(),
-      settings: getSettings()
+      settings: getSettings(),
     };
   }
 
@@ -162,14 +202,18 @@ export function createBatteryService({
     const rows = batteryRepository.listBatteries();
 
     for (const row of rows) {
-      const fresh = isFresh(row.last_received_at, settings.stale_timeout_seconds, nowMs);
+      const fresh = isFresh(
+        row.last_received_at,
+        settings.stale_timeout_seconds,
+        nowMs,
+      );
       if (!fresh && !staleNotifiedSet.has(row.device_id)) {
         staleNotifiedSet.add(row.device_id);
-        broadcast('battery_data_stale', {
+        broadcast("battery_data_stale", {
           device: {
             ...row,
-            freshness_status: 'stale'
-          }
+            freshness_status: "stale",
+          },
         });
       } else if (fresh && staleNotifiedSet.has(row.device_id)) {
         staleNotifiedSet.delete(row.device_id);
@@ -181,15 +225,15 @@ export function createBatteryService({
     if (!candidate.enabled) {
       return;
     }
-    const siblings = batteryRepository.findRulesByPair(
-      candidate.mobileDeviceId,
-      candidate.targetDeviceId
+    // Single active mobile model: check conflicts across all enabled rules for the same target ESP32
+    const siblings = batteryRepository.findRulesByTarget(
+      candidate.targetDeviceId,
     );
 
     const candidateFormatted = {
       comparison_operator: candidate.comparisonOperator,
       battery_threshold: candidate.batteryThreshold,
-      action: candidate.action ? 1 : 0
+      action: candidate.action ? 1 : 0,
     };
 
     for (const other of siblings) {
@@ -205,8 +249,8 @@ export function createBatteryService({
       const overlapAt = rulesOverlap(candidateFormatted, other);
       if (overlapAt !== null) {
         throw new ConflictError(
-          `Rule conflicts with "${other.name}" (${other.comparison_operator} ${other.battery_threshold}% → ${other.action === 1 ? 'ON' : 'OFF'}) at ${overlapAt}%.`,
-          'BATTERY_RULE_CONFLICT'
+          `Rule conflicts with "${other.name}" (${other.comparison_operator} ${other.battery_threshold}% → ${other.action === 1 ? "ON" : "OFF"}) at ${overlapAt}%.`,
+          "BATTERY_RULE_CONFLICT",
         );
       }
     }
@@ -214,23 +258,23 @@ export function createBatteryService({
 
   async function executeHardwareAction(rule, desiredState) {
     if (commandInFlight) {
-      broadcast('battery_automation_failed', {
+      broadcast("battery_automation_failed", {
         rule_id: rule.id,
         rule_name: rule.name,
         target_device_id: rule.target_device_id,
         desired_state: desiredState,
-        error: 'Another battery automation command is already in flight'
+        error: "Another battery automation command is already in flight",
       });
       return false;
     }
 
     if (!deviceService.isDeviceOnline(rule.target_device_id)) {
-      broadcast('battery_automation_failed', {
+      broadcast("battery_automation_failed", {
         rule_id: rule.id,
         rule_name: rule.name,
         target_device_id: rule.target_device_id,
         desired_state: desiredState,
-        error: 'Target ESP32 device is offline (command not queued)'
+        error: "Target ESP32 device is offline (command not queued)",
       });
       return false;
     }
@@ -239,23 +283,23 @@ export function createBatteryService({
     try {
       device = deviceService.getDevice(rule.target_device_id);
     } catch (err) {
-      broadcast('battery_automation_failed', {
+      broadcast("battery_automation_failed", {
         rule_id: rule.id,
         rule_name: rule.name,
         target_device_id: rule.target_device_id,
         desired_state: desiredState,
-        error: err.message
+        error: err.message,
       });
       return false;
     }
 
     if (device.pending_command) {
-      broadcast('battery_automation_failed', {
+      broadcast("battery_automation_failed", {
         rule_id: rule.id,
         rule_name: rule.name,
         target_device_id: rule.target_device_id,
         desired_state: desiredState,
-        error: 'A switch command is already pending acknowledgement'
+        error: "A switch command is already pending acknowledgement",
       });
       return false;
     }
@@ -267,18 +311,22 @@ export function createBatteryService({
 
     commandInFlight = true;
     try {
-      await deviceService.requestSwitchState(rule.target_device_id, desiredState, {
-        source: 'Battery Automation',
-        skipActivityLog: true
-      });
+      await deviceService.requestSwitchState(
+        rule.target_device_id,
+        desiredState,
+        {
+          source: "Battery Automation",
+          skipActivityLog: true,
+        },
+      );
       return true;
     } catch (err) {
-      broadcast('battery_automation_failed', {
+      broadcast("battery_automation_failed", {
         rule_id: rule.id,
         rule_name: rule.name,
         target_device_id: rule.target_device_id,
         desired_state: desiredState,
-        error: err.message
+        error: err.message,
       });
       return false;
     } finally {
@@ -286,9 +334,14 @@ export function createBatteryService({
     }
   }
 
-  async function evaluateRulesForReading(mobileDeviceId, batteryLevel, isDataFresh = true) {
+  async function evaluateRulesForReading(
+    mobileDeviceId,
+    batteryLevel,
+    isDataFresh = true,
+  ) {
     const settings = getSettings();
-    const rules = batteryRepository.findEnabledRulesForMobile(mobileDeviceId);
+    // Apply all enabled rules to the current active mobile device
+    const rules = batteryRepository.findAllEnabledRules();
     const nowIso = nowUtcIso();
     const evalResults = [];
 
@@ -296,7 +349,7 @@ export function createBatteryService({
       const matched = evaluateCondition(
         batteryLevel,
         rule.comparison_operator,
-        rule.battery_threshold
+        rule.battery_threshold,
       );
       const previouslyMatched = Boolean(matchedMap.get(rule.id));
       matchedMap.set(rule.id, matched);
@@ -315,7 +368,7 @@ export function createBatteryService({
         transitioned: transitionedToTrue,
         waiting_to_rearm: matched && !transitionedToTrue,
         evaluated_at: nowIso,
-        triggered: false
+        triggered: false,
       };
 
       if (settings.enabled && isDataFresh && transitionedToTrue) {
@@ -327,18 +380,23 @@ export function createBatteryService({
       evalResults.push(evalEntry);
     }
 
-    broadcast('battery_rule_evaluated', {
+    broadcast("battery_rule_evaluated", {
       mobile_device_id: mobileDeviceId,
       battery_level: batteryLevel,
       automation_enabled: settings.enabled,
-      evaluations: evalResults
+      evaluations: evalResults,
     });
 
     return evalResults;
   }
 
   // ---- Real Mobile Battery Update (MacroDroid) ----
-  async function ingestBatteryUpdate({ device_id, device_name, battery_level, is_charging }) {
+  async function ingestBatteryUpdate({
+    device_id,
+    device_name,
+    battery_level,
+    is_charging,
+  }) {
     const nowIso = nowUtcIso();
     const record = batteryRepository.upsertBattery({
       deviceId: device_id,
@@ -346,13 +404,13 @@ export function createBatteryService({
       batteryLevel: battery_level,
       isCharging: is_charging,
       lastReceivedAt: nowIso,
-      nowIso
+      nowIso,
     });
 
     staleNotifiedSet.delete(device_id);
     const decorated = decorateBattery(record);
 
-    broadcast('battery_updated', { device: decorated });
+    broadcast("battery_updated", { device: decorated });
     await evaluateRulesForReading(device_id, battery_level, true);
 
     return decorated;
@@ -368,32 +426,35 @@ export function createBatteryService({
       comparisonOperator: input.comparison_operator,
       batteryThreshold: input.battery_threshold,
       action: input.action,
-      enabled: input.enabled
+      enabled: input.enabled,
     });
 
     const created = batteryRepository.createRule({
       name: input.name,
-      mobileDeviceId: input.mobile_device_id,
+      mobileDeviceId: input.mobile_device_id || "*",
       targetDeviceId: input.target_device_id,
       comparisonOperator: input.comparison_operator,
       batteryThreshold: input.battery_threshold,
       action: input.action,
       enabled: input.enabled,
-      nowIso: nowUtcIso()
+      nowIso: nowUtcIso(),
     });
 
     // Prime edge state & evaluation summary without unexpectedly firing hardware
     primeSingleRule(created);
 
     const decorated = decorateRule(created);
-    broadcast('battery_rule_created', { rule: decorated });
+    broadcast("battery_rule_created", { rule: decorated });
     return decorated;
   }
 
   function updateRule(id, input) {
     const existing = batteryRepository.findRuleById(id);
     if (!existing) {
-      throw new NotFoundError('Battery automation rule not found', 'BATTERY_RULE_NOT_FOUND');
+      throw new NotFoundError(
+        "Battery automation rule not found",
+        "BATTERY_RULE_NOT_FOUND",
+      );
     }
 
     deviceService.getDevice(input.target_device_id);
@@ -405,38 +466,44 @@ export function createBatteryService({
         comparisonOperator: input.comparison_operator,
         batteryThreshold: input.battery_threshold,
         action: input.action,
-        enabled: input.enabled
+        enabled: input.enabled,
       },
-      id
+      id,
     );
 
     const updated = batteryRepository.updateRule(
       id,
       {
         name: input.name,
-        mobileDeviceId: input.mobile_device_id,
+        mobileDeviceId: input.mobile_device_id || "*",
         targetDeviceId: input.target_device_id,
         comparisonOperator: input.comparison_operator,
         batteryThreshold: input.battery_threshold,
         action: input.action,
-        enabled: input.enabled
+        enabled: input.enabled,
       },
-      nowUtcIso()
+      nowUtcIso(),
     );
 
     primeSingleRule(updated);
 
     const decorated = decorateRule(updated);
-    broadcast('battery_rule_updated', { rule: decorated });
+    broadcast("battery_rule_updated", { rule: decorated });
     return decorated;
   }
 
   function toggleRule(id, desiredEnabled) {
     const existing = batteryRepository.findRuleById(id);
     if (!existing) {
-      throw new NotFoundError('Battery automation rule not found', 'BATTERY_RULE_NOT_FOUND');
+      throw new NotFoundError(
+        "Battery automation rule not found",
+        "BATTERY_RULE_NOT_FOUND",
+      );
     }
-    const nextEnabled = desiredEnabled === undefined ? !existing.enabled : Boolean(desiredEnabled);
+    const nextEnabled =
+      desiredEnabled === undefined
+        ? !existing.enabled
+        : Boolean(desiredEnabled);
 
     if (nextEnabled) {
       assertNoConflictingRule(
@@ -446,9 +513,9 @@ export function createBatteryService({
           comparisonOperator: existing.comparison_operator,
           batteryThreshold: existing.battery_threshold,
           action: existing.action,
-          enabled: true
+          enabled: true,
         },
-        id
+        id,
       );
     }
 
@@ -456,19 +523,22 @@ export function createBatteryService({
     primeSingleRule(updated);
 
     const decorated = decorateRule(updated);
-    broadcast('battery_rule_updated', { rule: decorated });
+    broadcast("battery_rule_updated", { rule: decorated });
     return decorated;
   }
 
   function deleteRule(id) {
     const existing = batteryRepository.findRuleById(id);
     if (!existing) {
-      throw new NotFoundError('Battery automation rule not found', 'BATTERY_RULE_NOT_FOUND');
+      throw new NotFoundError(
+        "Battery automation rule not found",
+        "BATTERY_RULE_NOT_FOUND",
+      );
     }
     batteryRepository.deleteRule(id);
     matchedMap.delete(id);
     ruleEvaluations.delete(id);
-    broadcast('battery_rule_deleted', { deleted_id: id });
+    broadcast("battery_rule_deleted", { deleted_id: id });
     return { deleted_id: id };
   }
 
@@ -481,7 +551,7 @@ export function createBatteryService({
         stale_timeout_seconds === undefined
           ? current.stale_timeout_seconds
           : stale_timeout_seconds,
-      nowIso: nowUtcIso()
+      nowIso: nowUtcIso(),
     });
 
     if (!current.enabled && updated.enabled) {
@@ -489,7 +559,7 @@ export function createBatteryService({
     }
 
     staleNotifiedSet.clear();
-    broadcast('battery_settings_updated', { settings: updated });
+    broadcast("battery_settings_updated", { settings: updated });
     return updated;
   }
 
@@ -513,6 +583,6 @@ export function createBatteryService({
     toggleRule,
     deleteRule,
     updateSettings,
-    checkStaleDevices
+    checkStaleDevices,
   };
 }
