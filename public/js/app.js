@@ -7,11 +7,11 @@ import { renderRecentActivity, loadActivityLogs, bindActivityControls } from './
 import { renderSettings, loadSettings } from './settings.js';
 import {
   renderBatteryMonitor,
-  renderBatterySimulator,
   renderBatteryRules,
   renderBatterySection,
   loadBatteryData,
-  bindBatteryControls
+  bindBatteryControls,
+  tickBatteryFreshness
 } from './battery.js';
 import { formatClock, showToast, refreshIcons } from './ui.js';
 
@@ -35,8 +35,7 @@ const state = {
   battery: {
     devices: [],
     rules: [],
-    settings: null,
-    simulator: null
+    settings: null
   },
   activeView: 'overview'
 };
@@ -52,7 +51,6 @@ function updateDeviceInState(updatedDevice) {
   }
   renderDeviceOverview(state);
   renderBatteryMonitor(state);
-  renderBatterySimulator(state);
 }
 
 function upsertTimerInState(timer) {
@@ -180,7 +178,6 @@ function handleWsEvent(event) {
       state.battery.devices = event.devices || [];
       state.battery.rules = event.rules || [];
       state.battery.settings = event.settings || null;
-      state.battery.simulator = event.simulator || null;
       renderBatterySection(state);
       break;
 
@@ -230,16 +227,6 @@ function handleWsEvent(event) {
     case 'battery_settings_updated':
       state.battery.settings = event.settings || null;
       renderBatteryMonitor(state);
-      break;
-
-    case 'battery_simulator_updated':
-    case 'battery_simulator_started':
-    case 'battery_simulator_stopped':
-      if (event.simulator) {
-        state.battery.simulator = event.simulator;
-        renderBatteryMonitor(state);
-        renderBatterySimulator(state);
-      }
       break;
 
     case 'battery_automation_failed':
@@ -314,6 +301,7 @@ function startClocks() {
       clockEl.textContent = formatClock(new Date(), state.timezone);
     }
     tickTimerCountdowns();
+    tickBatteryFreshness(state);
   }
   update();
   setInterval(update, 1000);

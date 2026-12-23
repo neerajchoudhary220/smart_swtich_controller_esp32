@@ -1,4 +1,4 @@
-/* Battery Automation Monitoring & Simulator Styles */
+/* Battery Automation Monitoring Styles (Real Mobile Data Only) */
 
 .battery-grid {
   display: grid;
@@ -11,7 +11,7 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 18px 12px;
+  padding: 20px 12px;
   background: var(--bg-surface-muted);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -121,64 +121,6 @@
   margin-top: 14px;
 }
 
-/* Warning banner for Hardware Test Mode */
-.hardware-warning-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--warning-soft);
-  border: 1px solid var(--warning-border);
-  color: var(--warning);
-  font-size: 12.5px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.sim-controls-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.sim-slider-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.sim-slider {
-  width: 100%;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.sim-number-input {
-  width: 72px;
-  text-align: center;
-}
-
-.sim-mode-bar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.sim-mode-btn.active-preview {
-  background: var(--info-soft);
-  border-color: var(--info-border);
-  color: var(--info);
-}
-
-.sim-mode-btn.active-hardware {
-  background: var(--warning-soft);
-  border-color: var(--warning-border);
-  color: var(--warning);
-}
-
 .rule-eval-badge {
   font-size: 11px;
   font-weight: 700;
@@ -220,15 +162,6 @@
   .battery-meta-grid {
     grid-template-columns: 1fr;
   }
-
-  .sim-slider-row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .sim-slider {
-    grid-column: 1 / -1;
-    order: -1;
-  }
 }
 
 @media (min-width: 768px) {
@@ -244,4 +177,3 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-

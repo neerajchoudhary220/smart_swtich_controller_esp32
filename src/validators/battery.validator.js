@@ -43,16 +43,3 @@ export const updateBatterySettingsSchema = z.object({
   enabled: z.boolean().optional(),
   stale_timeout_seconds: z.coerce.number().int().min(1).max(86400).optional()
 });
-
-export const simulatorControlSchema = z.object({
-  active: z.boolean().optional(),
-  mode: z.enum(['preview', 'hardware']).optional(),
-  confirm_hardware_mode: z.boolean().optional(),
-  mobile_device_id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._-]+$/).optional(),
-  battery_level: z.coerce.number().int().min(0).max(100).optional(),
-  is_charging: z.boolean().optional(),
-  direction: z.enum(['charge', 'discharge']).optional(),
-  interval_ms: z.coerce.number().int().min(200).max(60000).optional(),
-  auto_run: z.boolean().optional()
-});
-

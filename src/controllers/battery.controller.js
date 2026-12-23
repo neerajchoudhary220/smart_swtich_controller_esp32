@@ -66,41 +66,6 @@ export function createBatteryController({ batteryService }) {
       } catch (err) {
         return next(err);
       }
-    },
-
-    getSimulator(_req, res) {
-      return sendSuccess(res, batteryService.getSimulatorState());
-    },
-
-    async startSimulator(req, res, next) {
-      try {
-        const sim = await batteryService.startSimulator(req.body || {});
-        return sendSuccess(res, sim);
-      } catch (err) {
-        return next(err);
-      }
-    },
-
-    stopSimulator(_req, res) {
-      return sendSuccess(res, batteryService.stopSimulator());
-    },
-
-    pauseSimulator(_req, res) {
-      return sendSuccess(res, batteryService.pauseSimulator());
-    },
-
-    resetSimulator(_req, res) {
-      return sendSuccess(res, batteryService.resetSimulator());
-    },
-
-    async patchSimulator(req, res, next) {
-      try {
-        const sim = await batteryService.patchSimulator(req.body || {});
-        return sendSuccess(res, sim);
-      } catch (err) {
-        return next(err);
-      }
     }
   };
 }
-

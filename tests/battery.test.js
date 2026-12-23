@@ -31,7 +31,6 @@ async function startTestApp(dbPath, overrides = {}) {
     DEVICE_TOKEN: 'test-device-secret-token',
     MOBILE_BATTERY_TOKEN: 'test-mobile-battery-token',
     BATTERY_STALE_TIMEOUT_MS: 5000,
-    BATTERY_SIMULATOR_INTERVAL_MS: 200,
     ADMIN_USERNAME: 'admin',
     ADMIN_PASSWORD: 'StrongPassword123!',
     HEARTBEAT_TIMEOUT_MS: 5000,
@@ -117,7 +116,7 @@ async function sendBattery(baseUrl, token, payload) {
   });
 }
 
-test('Battery update auth, validation, realtime broadcast, and zero activity logs', async () => {
+test('Battery update auth, validation, realtime broadcast, no simulator routes, and zero activity logs', async () => {
   const { dir, dbPath } = createTempDbPath();
   const { instance, baseUrl, wsUrl } = await startTestApp(dbPath);
   try {
@@ -127,7 +126,13 @@ test('Battery update auth, validation, realtime broadcast, and zero activity log
 
     const snap = await b1.waitForEvent('battery_snapshot');
     assert.deepEqual(snap.devices, []);
-    assert.equal(snap.simulator.active, false);
+    assert.equal(snap.simulator, undefined);
+
+    // Simulator endpoint removed
+    const simRes = await fetch(`${baseUrl}/api/battery/simulator`, {
+      headers: { Cookie: auth.cookie }
+    });
+    assert.equal(simRes.status, 404);
 
     // Invalid token rejected
     const badAuth = await sendBattery(baseUrl, 'wrong-token', {
@@ -261,7 +266,7 @@ test('Battery rules: >=90 OFF, <=20 ON, custom operators, dedupe, re-arm, confli
     assert.equal(sim.getState(), 0);
 
     // Manually turn switch ON while battery remains at 92% (>= 90 still true)
-    // Automation must NOT override manual switch while condition stays true!
+    // Automation must NOT override manual switch while condition stays true
     await fetch(`${baseUrl}/api/devices/ESP32-001/switch`, {
       method: 'POST',
       headers,
@@ -274,7 +279,7 @@ test('Battery rules: >=90 OFF, <=20 ON, custom operators, dedupe, re-arm, confli
     await delay(150);
     assert.equal(sim.getState(), 1);
 
-    // Drop to 80% (re-arm), then climb to 95% => triggers OFF again!
+    // Drop to 80% (re-arm), then climb to 95% => triggers OFF again
     await sendBattery(baseUrl, 'test-mobile-battery-token', {
       device_id: 'mobile-001', battery_level: 80, is_charging: true
     });
@@ -323,7 +328,7 @@ test('Battery rules: >=90 OFF, <=20 ON, custom operators, dedupe, re-arm, confli
     await delay(150);
     assert.equal(sim.getState(), 1);
 
-    // Re-check activity_logs has ONLY the manual switch_on + device_connected (zero battery logs!)
+    // Zero battery activity logs
     const logs = (await (await fetch(`${baseUrl}/api/activity-logs`, { headers: { Cookie: auth.cookie } })).json()).data;
     assert.ok(logs.every((l) => !String(l.source).toLowerCase().includes('battery')));
 
@@ -334,7 +339,7 @@ test('Battery rules: >=90 OFF, <=20 ON, custom operators, dedupe, re-arm, confli
   }
 });
 
-test('Battery simulator: preview mode isolation, hardware test mode confirmation, auto-charge, offline guard, persistence', async () => {
+test('Battery rules persist across restart, prime waiting_to_rearm accurately, and do not queue when offline', async () => {
   const { dir, dbPath } = createTempDbPath();
   let app1;
   let app2;
@@ -347,96 +352,34 @@ test('Battery simulator: preview mode isolation, hardware test mode confirmation
       'X-CSRF-Token': auth.csrfToken
     };
 
-    const esp = createEsp32Simulator({
-      url: app1.wsUrl,
-      token: 'test-device-secret-token',
-      initialState: 1,
-      heartbeatIntervalMs: 1000
+    // Seed live battery at 92%
+    await sendBattery(app1.baseUrl, 'test-mobile-battery-token', {
+      device_id: 'mobile-001',
+      device_name: 'My Phone',
+      battery_level: 92,
+      is_charging: true
     });
-    await esp.connect();
 
-    // Create rule: Battery == 98 -> OFF
+    // Create rule >= 90 -> OFF while already at 92%
     const rRes = await fetch(`${app1.baseUrl}/api/battery/rules`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        name: 'Exact 98 OFF',
+        name: 'Stop at 90',
         mobile_device_id: 'mobile-001',
         target_device_id: 'ESP32-001',
-        comparison_operator: '==',
-        battery_threshold: 98,
+        comparison_operator: '>=',
+        battery_threshold: 90,
         action: 0,
         enabled: true
       })
     });
     assert.equal(rRes.status, 201);
+    const createdRule = (await rRes.json()).data;
+    assert.equal(createdRule.evaluation.matched, true);
+    assert.equal(createdRule.evaluation.waiting_to_rearm, true);
 
-    // Enabling Hardware Test Mode without explicit confirmation must fail (400)
-    const unconfirmed = await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ active: true, mode: 'hardware' })
-    });
-    assert.equal(unconfirmed.status, 400);
-
-    // Start auto-charging in PREVIEW MODE from 96% -> reaches 98%, 99%, 100% and stops
-    const startPrev = await fetch(`${app1.baseUrl}/api/battery/simulator/start`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        mode: 'preview',
-        direction: 'charge',
-        battery_level: 96,
-        interval_ms: 200,
-        auto_run: true
-      })
-    });
-    assert.equal(startPrev.status, 200);
-
-    await delay(1050);
-
-    const prevState = (await (await fetch(`${app1.baseUrl}/api/battery/simulator`, { headers: { Cookie: auth.cookie } })).json()).data;
-    assert.equal(prevState.battery_level, 100);
-    assert.equal(prevState.running, false);
-    assert.equal(prevState.virtual_switch_state, 0);
-    // Physical ESP32 MUST remain untouched (still ON = 1) in Preview Mode!
-    assert.equal(esp.getState(), 1);
-
-    // Switch to Hardware Test Mode WITH confirmation and drop to 97 -> 98
-    await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ mode: 'hardware', confirm_hardware_mode: true })
-    });
-    await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ battery_level: 97 })
-    });
-    await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ battery_level: 98 })
-    });
-    await delay(200);
-    assert.equal(esp.getState(), 0);
-
-    // Offline ESP32 does not queue commands
-    esp.disconnect();
-    await delay(150);
-    await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ battery_level: 97 })
-    });
-    await fetch(`${app1.baseUrl}/api/battery/simulator`, {
-      method: 'PATCH',
-      headers,
-      body: JSON.stringify({ battery_level: 98 })
-    });
-    await delay(150);
-
-    // Restart server: rules survive, simulator MUST be OFF & Preview Mode
+    // Restart server: rule persists, primed evaluation stays accurate (matched=true, waiting_to_rearm=true)
     await app1.instance.stop();
     app1 = null;
 
@@ -444,16 +387,33 @@ test('Battery simulator: preview mode isolation, hardware test mode confirmation
     const auth2 = await loginClient(app2.baseUrl);
     const rulesAfter = (await (await fetch(`${app2.baseUrl}/api/battery/rules`, { headers: { Cookie: auth2.cookie } })).json()).data;
     assert.equal(rulesAfter.length, 1);
-    assert.equal(rulesAfter[0].name, 'Exact 98 OFF');
+    assert.equal(rulesAfter[0].name, 'Stop at 90');
+    assert.equal(rulesAfter[0].evaluation.matched, true);
+    assert.equal(rulesAfter[0].evaluation.waiting_to_rearm, true);
 
-    const simAfter = (await (await fetch(`${app2.baseUrl}/api/battery/simulator`, { headers: { Cookie: auth2.cookie } })).json()).data;
-    assert.equal(simAfter.active, false);
-    assert.equal(simAfter.mode, 'preview');
-    assert.equal(simAfter.running, false);
+    // Offline ESP32 does not queue commands when battery transitions 85 -> 91
+    await sendBattery(app2.baseUrl, 'test-mobile-battery-token', {
+      device_id: 'mobile-001', battery_level: 85, is_charging: true
+    });
+    await sendBattery(app2.baseUrl, 'test-mobile-battery-token', {
+      device_id: 'mobile-001', battery_level: 91, is_charging: true
+    });
+    await delay(150);
+
+    // Connect ESP32 as ON afterwards -> queued command must NOT replay
+    const esp = createEsp32Simulator({
+      url: app2.wsUrl,
+      token: 'test-device-secret-token',
+      initialState: 1,
+      heartbeatIntervalMs: 1000
+    });
+    await esp.connect();
+    await delay(200);
+    assert.equal(esp.getState(), 1);
+    esp.disconnect();
   } finally {
     if (app1) await app1.instance.stop();
     if (app2) await app2.instance.stop();
     cleanupTempDir(dir);
   }
 });
-

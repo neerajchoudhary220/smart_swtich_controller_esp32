@@ -21,61 +21,47 @@ function batteryColorClass(level) {
 }
 
 function freshnessLabel(status) {
-  if (status === 'recent') return { text: 'Recent', cls: 'badge-online' };
+  if (status === 'recent') return { text: 'Active (Recent)', cls: 'badge-online' };
   if (status === 'stale') return { text: 'Stale', cls: 'badge-offline' };
   return { text: 'No Data', cls: 'badge-neutral' };
 }
 
-function getDisplayBatterySource(state) {
-  const sim = state.battery.simulator;
-  if (sim?.active) {
-    return {
-      isSimulator: true,
-      deviceName: `Simulator (${sim.mobile_device_id})`,
-      deviceId: sim.mobile_device_id,
-      batteryLevel: Number(sim.battery_level),
-      isCharging: Boolean(sim.is_charging),
-      lastReceivedAt: sim.last_evaluated_at,
-      freshness: 'recent'
-    };
-  }
-  const primary = state.battery.devices?.[0] || null;
-  if (!primary) {
-    return {
-      isSimulator: false,
-      deviceName: 'No Mobile Connected',
-      deviceId: 'mobile-001',
-      batteryLevel: null,
-      isCharging: false,
-      lastReceivedAt: null,
-      freshness: 'no_data'
-    };
-  }
-  return {
-    isSimulator: false,
-    deviceName: primary.device_name || primary.device_id,
-    deviceId: primary.device_id,
-    batteryLevel: Number(primary.battery_level),
-    isCharging: Boolean(primary.is_charging),
-    lastReceivedAt: primary.last_received_at,
-    freshness: primary.freshness_status || 'no_data'
-  };
+function formatTimeAgo(isoString, nowMs = Date.now()) {
+  if (!isoString) return 'No request received yet';
+  const ts = new Date(isoString).getTime();
+  if (Number.isNaN(ts)) return '—';
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
+  if (diffSec < 5) return 'Just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const m = Math.floor(diffSec / 60);
+  const s = diffSec % 60;
+  if (m < 60) return `${m}m ${s}s ago`;
+  const h = Math.floor(m / 60);
+  const rm = m % 60;
+  if (h < 24) return `${h}h ${rm}m ago`;
+  const d = Math.floor(h / 24);
+  return `${d}d ${h % 24}h ago`;
+}
+
+function computeFreshness(isoString, staleTimeoutSeconds, nowMs = Date.now()) {
+  if (!isoString) return 'no_data';
+  const ts = new Date(isoString).getTime();
+  if (Number.isNaN(ts)) return 'no_data';
+  return nowMs - ts <= (staleTimeoutSeconds || 300) * 1000 ? 'recent' : 'stale';
 }
 
 export function renderBatteryMonitor(state) {
   const tz = state.timezone || 'Asia/Kolkata';
-  const src = getDisplayBatterySource(state);
-  const sim = state.battery.simulator;
+  const mobile = state.battery.devices?.[0] || null;
   const settings = state.battery.settings;
   const espDevice = state.device;
 
-  const sourceBadge = document.getElementById('battery-source-badge');
   const deviceNameEl = document.getElementById('battery-device-name');
+  const deviceSubEl = document.getElementById('battery-device-subtitle');
   const fillEl = document.getElementById('battery-indicator-fill');
   const overlayEl = document.getElementById('battery-overlay-percent');
   const percentBigEl = document.getElementById('battery-percent-big');
   const chargeBadge = document.getElementById('battery-charging-badge');
-  const freshnessBadge = document.getElementById('battery-freshness-badge');
   const lastSeenEl = document.getElementById('battery-last-received');
   const espStateEl = document.getElementById('battery-esp-switch-state');
   const autoStatusEl = document.getElementById('battery-automation-status');
@@ -84,48 +70,35 @@ export function renderBatteryMonitor(state) {
 
   if (!fillEl) return;
 
-  if (sourceBadge) {
-    if (src.isSimulator) {
-      sourceBadge.textContent =
-        sim.mode === 'hardware' ? 'SIMULATOR · HARDWARE TEST' : 'SIMULATOR · PREVIEW';
-      sourceBadge.className = sim.mode === 'hardware' ? 'badge badge-pending' : 'badge badge-info';
-    } else {
-      sourceBadge.textContent = 'LIVE MOBILE';
-      sourceBadge.className = 'badge badge-neutral';
+  if (!mobile) {
+    deviceNameEl.textContent = 'No Mobile Connected';
+    if (deviceSubEl) {
+      deviceSubEl.textContent = 'Waiting for MacroDroid POST /api/battery/update request';
     }
-  }
-
-  deviceNameEl.textContent = src.deviceName;
-
-  if (src.batteryLevel === null) {
     fillEl.style.width = '0%';
     fillEl.className = 'battery-fill';
     overlayEl.textContent = '--%';
     percentBigEl.textContent = 'No Data';
-  } else {
-    const lvl = Math.max(0, Math.min(100, src.batteryLevel));
-    fillEl.style.width = `${lvl}%`;
-    fillEl.className = `battery-fill ${batteryColorClass(lvl)}${src.isCharging ? ' is-charging' : ''}`;
-    overlayEl.textContent = `${lvl}%`;
-    percentBigEl.textContent = `${lvl}%`;
-  }
-
-  if (src.batteryLevel === null) {
     chargeBadge.textContent = 'Unknown';
     chargeBadge.className = 'badge badge-neutral';
-  } else if (src.isCharging) {
-    chargeBadge.textContent = 'Charging';
-    chargeBadge.className = 'badge badge-online';
+    lastSeenEl.textContent = '—';
   } else {
-    chargeBadge.textContent = 'Discharging';
-    chargeBadge.className = 'badge badge-neutral';
+    const lvl = Math.max(0, Math.min(100, Number(mobile.battery_level)));
+    const isCharging = Boolean(mobile.is_charging);
+
+    deviceNameEl.textContent = mobile.device_name || mobile.device_id;
+    if (deviceSubEl) {
+      deviceSubEl.textContent = `Device ID: ${mobile.device_id} · Live via MacroDroid`;
+    }
+    fillEl.style.width = `${lvl}%`;
+    fillEl.className = `battery-fill ${batteryColorClass(lvl)}${isCharging ? ' is-charging' : ''}`;
+    overlayEl.textContent = `${lvl}%`;
+    percentBigEl.textContent = `${lvl}%`;
+
+    chargeBadge.textContent = isCharging ? 'Charging' : 'Discharging';
+    chargeBadge.className = isCharging ? 'badge badge-online' : 'badge badge-neutral';
+    lastSeenEl.textContent = formatDateTime(mobile.last_received_at, tz);
   }
-
-  const fresh = freshnessLabel(src.freshness);
-  freshnessBadge.textContent = src.isSimulator ? 'Simulated (Live)' : fresh.text;
-  freshnessBadge.className = `badge ${src.isSimulator ? 'badge-info' : fresh.cls}`;
-
-  lastSeenEl.textContent = src.lastReceivedAt ? formatDateTime(src.lastReceivedAt, tz) : '—';
 
   if (!espDevice) {
     espStateEl.textContent = 'Unknown';
@@ -145,76 +118,59 @@ export function renderBatteryMonitor(state) {
       staleInput.value = String(settings.stale_timeout_seconds);
     }
   }
+
+  tickBatteryFreshness(state);
 }
 
-export function renderBatterySimulator(state) {
-  const sim = state.battery.simulator;
-  if (!sim) return;
+/**
+ * Updates live "time ago" and Active/Stale freshness badges every second without polling.
+ */
+export function tickBatteryFreshness(state) {
+  const nowMs = Date.now();
+  const tz = state.timezone || 'Asia/Kolkata';
+  const staleSec = state.battery.settings?.stale_timeout_seconds || 300;
+  const mobile = state.battery.devices?.[0] || null;
+  const status = computeFreshness(mobile?.last_received_at, staleSec, nowMs);
 
-  const activeToggle = document.getElementById('sim-active-toggle');
-  const modePreviewBtn = document.getElementById('sim-mode-preview-btn');
-  const modeHardwareBtn = document.getElementById('sim-mode-hardware-btn');
-  const hwWarning = document.getElementById('sim-hardware-warning');
-  const slider = document.getElementById('sim-level-slider');
-  const numInput = document.getElementById('sim-level-input');
-  const chargeToggle = document.getElementById('sim-charging-toggle');
-  const directionSelect = document.getElementById('sim-direction-select');
-  const intervalInput = document.getElementById('sim-interval-input');
-  const startBtn = document.getElementById('sim-start-btn');
-  const pauseBtn = document.getElementById('sim-pause-btn');
-  const statusBadge = document.getElementById('sim-status-badge');
-  const virtualSwitchEl = document.getElementById('sim-virtual-switch');
-  const lastSummaryEl = document.getElementById('sim-last-summary');
-
-  if (!activeToggle) return;
-
-  activeToggle.checked = Boolean(sim.active);
-  modePreviewBtn.className = `btn btn-sm sim-mode-btn${sim.mode === 'preview' ? ' active-preview' : ''}`;
-  modeHardwareBtn.className = `btn btn-sm sim-mode-btn${sim.mode === 'hardware' ? ' active-hardware' : ''}`;
-  hwWarning.classList.toggle('hidden', sim.mode !== 'hardware');
-
-  if (document.activeElement !== slider) {
-    slider.value = String(sim.battery_level);
-  }
-  if (document.activeElement !== numInput) {
-    numInput.value = String(sim.battery_level);
-  }
-  chargeToggle.checked = Boolean(sim.is_charging);
-  directionSelect.value = sim.direction || 'charge';
-  if (document.activeElement !== intervalInput) {
-    intervalInput.value = String(sim.interval_ms || 1000);
+  if (mobile) {
+    mobile.freshness_status = status;
   }
 
-  if (!sim.active) {
-    statusBadge.textContent = 'OFF';
-    statusBadge.className = 'badge badge-neutral';
-  } else if (sim.running) {
-    statusBadge.textContent = sim.direction === 'charge' ? 'Auto Charging' : 'Auto Discharging';
-    statusBadge.className = 'badge badge-online';
-  } else if (sim.paused) {
-    statusBadge.textContent = 'Paused';
-    statusBadge.className = 'badge badge-pending';
-  } else {
-    statusBadge.textContent = 'Active (Manual)';
-    statusBadge.className = 'badge badge-info';
+  // Overview compact tile
+  const overviewVal = document.getElementById('stat-mobile-battery');
+  const overviewAge = document.getElementById('stat-mobile-battery-age');
+  if (overviewVal && overviewAge) {
+    if (!mobile) {
+      overviewVal.textContent = 'No Data';
+      overviewAge.textContent = 'Waiting for MacroDroid';
+    } else {
+      const label = status === 'recent' ? 'Active' : 'Stale';
+      const charge = mobile.is_charging ? ' ⚡' : '';
+      overviewVal.textContent = `${mobile.battery_level}%${charge} · ${label}`;
+      overviewAge.textContent = `${formatTimeAgo(mobile.last_received_at, nowMs)} (${formatDateTime(mobile.last_received_at, tz)})`;
+    }
   }
 
-  startBtn.disabled = Boolean(sim.running);
-  pauseBtn.disabled = !sim.active || !sim.running;
-
-  if (sim.mode === 'hardware') {
-    const dev = state.device;
-    virtualSwitchEl.textContent = dev?.online
-      ? `Actual Hardware: ${Number(dev.last_confirmed_state) === 1 ? 'ON' : 'OFF'}`
-      : 'Actual Hardware: Offline';
-  } else {
-    virtualSwitchEl.textContent =
-      sim.virtual_switch_state === null
-        ? 'No rule triggered yet'
-        : `Virtual Switch: ${sim.virtual_switch_state === 1 ? 'ON' : 'OFF'}`;
+  // Battery Monitor live age & badge
+  const agoEl = document.getElementById('battery-last-received-ago');
+  const freshnessBadge = document.getElementById('battery-freshness-badge');
+  if (agoEl) {
+    if (!mobile) {
+      agoEl.textContent = 'No MacroDroid request received yet';
+    } else {
+      const ageText = formatTimeAgo(mobile.last_received_at, nowMs);
+      agoEl.textContent =
+        status === 'recent'
+          ? `Active · ${ageText}`
+          : `Stale · ${ageText} (limit ${staleSec}s)`;
+    }
   }
 
-  lastSummaryEl.textContent = sim.last_action_summary || '—';
+  if (freshnessBadge) {
+    const fresh = freshnessLabel(status);
+    freshnessBadge.textContent = fresh.text;
+    freshnessBadge.className = `badge ${fresh.cls}`;
+  }
 }
 
 function resetBatteryRuleForm() {
@@ -254,6 +210,16 @@ export function renderBatteryRules(state) {
   const listEl = document.getElementById('battery-rules-list');
   const countBadge = document.getElementById('battery-rules-count');
   const targetSelect = document.getElementById('battery-rule-target-id');
+  const mobileDatalist = document.getElementById('battery-mobile-ids-list');
+
+  if (mobileDatalist) {
+    clearChildren(mobileDatalist);
+    for (const mob of state.battery.devices || []) {
+      mobileDatalist.appendChild(
+        el('option', { value: mob.device_id, text: `${mob.device_name || mob.device_id} (${mob.device_id})` })
+      );
+    }
+  }
 
   if (targetSelect && state.devices?.length) {
     const prevVal = targetSelect.value;
@@ -289,6 +255,26 @@ export function renderBatteryRules(state) {
     const isOn = Number(rule.action) === 1;
     const evalState = rule.evaluation;
     const matched = Boolean(evalState?.matched);
+    const matchingMobile = (state.battery.devices || []).find((d) => d.device_id === rule.mobile_device_id);
+
+    let evalBadgeText = 'Not matched';
+    let evalBadgeClass = 'rule-eval-badge idle';
+    if (!rule.enabled) {
+      evalBadgeText = 'Disabled';
+    } else if (!matchingMobile) {
+      evalBadgeText = `No data (${rule.mobile_device_id})`;
+    } else if (matchingMobile.freshness_status === 'stale') {
+      evalBadgeText = 'Stale data';
+    } else if (matched && evalState?.triggered) {
+      evalBadgeText = 'Satisfied · Triggered';
+      evalBadgeClass = 'rule-eval-badge matched';
+    } else if (matched && evalState?.waiting_to_rearm) {
+      evalBadgeText = 'Satisfied · Waiting to re-arm';
+      evalBadgeClass = 'rule-eval-badge matched';
+    } else if (matched) {
+      evalBadgeText = 'Satisfied';
+      evalBadgeClass = 'rule-eval-badge matched';
+    }
 
     const toggleInput = el('input', {
       type: 'checkbox',
@@ -311,10 +297,7 @@ export function renderBatteryRules(state) {
         el('div', { className: 'list-card-main' }, [
           el('div', { style: 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;' }, [
             el('span', { className: 'list-card-title', text: rule.name }),
-            el('span', {
-              className: `rule-eval-badge ${matched ? 'matched' : 'idle'}`,
-              text: matched ? 'Satisfied' : 'Not matched'
-            })
+            el('span', { className: evalBadgeClass, text: evalBadgeText })
           ]),
           el('div', { className: 'list-card-meta', style: 'margin-top:6px;' }, [
             el('span', {
@@ -370,21 +353,18 @@ export function renderBatteryRules(state) {
 
 export function renderBatterySection(state) {
   renderBatteryMonitor(state);
-  renderBatterySimulator(state);
   renderBatteryRules(state);
 }
 
 export async function loadBatteryData(state) {
-  const [devicesRes, rulesRes, settingsRes, simRes] = await Promise.all([
+  const [devicesRes, rulesRes, settingsRes] = await Promise.all([
     api.getBatteryDevices(),
     api.getBatteryRules(),
-    api.getBatterySettings(),
-    api.getBatterySimulator()
+    api.getBatterySettings()
   ]);
   state.battery.devices = devicesRes.data || [];
   state.battery.rules = rulesRes.data || [];
   state.battery.settings = settingsRes.data || null;
-  state.battery.simulator = simRes.data || null;
   renderBatterySection(state);
 }
 
@@ -415,6 +395,7 @@ export function bindBatteryControls(state) {
     try {
       const res = await api.updateBatterySettings({ stale_timeout_seconds: seconds });
       state.battery.settings = res.data;
+      tickBatteryFreshness(state);
       showToast('Stale timeout updated.', 'success');
     } catch (err) {
       showToast(err.message || 'Failed to update timeout.', 'error');
@@ -456,12 +437,18 @@ export function bindBatteryControls(state) {
     const btn = document.getElementById('battery-rule-submit-btn');
     btn.disabled = true;
     try {
-      if (editId) {
-        await api.updateBatteryRule(editId, payload);
-        showToast(`Rule "${payload.name}" updated.`, 'success');
+      const res = editId
+        ? await api.updateBatteryRule(editId, payload)
+        : await api.createBatteryRule(payload);
+      const saved = res.data;
+      if (saved?.evaluation?.waiting_to_rearm) {
+        showToast(
+          `Rule "${payload.name}" saved — battery already matches condition (re-arms once it drops/changes past threshold).`,
+          'info',
+          5500
+        );
       } else {
-        await api.createBatteryRule(payload);
-        showToast(`Rule "${payload.name}" created.`, 'success');
+        showToast(`Rule "${payload.name}" ${editId ? 'updated' : 'created'}.`, 'success');
       }
       resetBatteryRuleForm();
     } catch (err) {
@@ -470,151 +457,4 @@ export function bindBatteryControls(state) {
       btn.disabled = false;
     }
   });
-
-  // ---- Simulator Controls ----
-  const activeToggle = document.getElementById('sim-active-toggle');
-  activeToggle?.addEventListener('change', async (e) => {
-    const active = e.target.checked;
-    try {
-      if (active) {
-        await api.patchBatterySimulator({ active: true });
-        showToast('Battery simulator enabled (Preview Mode).', 'info');
-      } else {
-        await api.stopBatterySimulator();
-        showToast('Battery simulator disabled. Real mobile monitoring restored.', 'info');
-      }
-    } catch (err) {
-      e.target.checked = !active;
-      showToast(err.message || 'Simulator toggle failed.', 'error');
-    }
-  });
-
-  document.getElementById('sim-mode-preview-btn')?.addEventListener('click', async () => {
-    try {
-      await api.patchBatterySimulator({ mode: 'preview' });
-      showToast('Simulator switched to Preview Mode (no physical commands).', 'info');
-    } catch (err) {
-      showToast(err.message || 'Could not switch mode.', 'error');
-    }
-  });
-
-  document.getElementById('sim-mode-hardware-btn')?.addEventListener('click', async () => {
-    if (state.battery.simulator?.mode === 'hardware') return;
-    const ok = await confirmAction({
-      title: 'Enable Hardware Test Mode?',
-      message:
-        'WARNING: Simulated battery values will send REAL ON/OFF commands to your physical ESP32 switch (GPIO21). Continue?',
-      confirmLabel: 'Enable Hardware Test Mode',
-      danger: true
-    });
-    if (!ok) return;
-    try {
-      await api.patchBatterySimulator({ mode: 'hardware', confirm_hardware_mode: true });
-      showToast('Hardware Test Mode enabled! Physical ESP32 control is active.', 'warning', 5000);
-    } catch (err) {
-      showToast(err.message || 'Could not enable Hardware Test Mode.', 'error');
-    }
-  });
-
-  async function applySimLevel(nextLevel) {
-    const clamped = Math.max(0, Math.min(100, Math.round(Number(nextLevel))));
-    try {
-      await api.patchBatterySimulator({ active: true, battery_level: clamped });
-    } catch (err) {
-      showToast(err.message || 'Could not update simulated level.', 'error');
-    }
-  }
-
-  let sliderDebounce = null;
-  document.getElementById('sim-level-slider')?.addEventListener('input', (e) => {
-    const val = Number(e.target.value);
-    const numInput = document.getElementById('sim-level-input');
-    if (numInput) numInput.value = String(val);
-    clearTimeout(sliderDebounce);
-    sliderDebounce = setTimeout(() => applySimLevel(val), 80);
-  });
-
-  document.getElementById('sim-level-input')?.addEventListener('change', (e) => {
-    applySimLevel(e.target.value);
-  });
-
-  document.getElementById('sim-dec-btn')?.addEventListener('click', () => {
-    const current = state.battery.simulator?.battery_level ?? 50;
-    applySimLevel(current - 1);
-  });
-
-  document.getElementById('sim-inc-btn')?.addEventListener('click', () => {
-    const current = state.battery.simulator?.battery_level ?? 50;
-    applySimLevel(current + 1);
-  });
-
-  document.getElementById('sim-charging-toggle')?.addEventListener('change', async (e) => {
-    try {
-      await api.patchBatterySimulator({ is_charging: e.target.checked });
-    } catch (err) {
-      e.target.checked = !e.target.checked;
-      showToast(err.message || 'Could not update charging toggle.', 'error');
-    }
-  });
-
-  document.getElementById('sim-direction-select')?.addEventListener('change', async (e) => {
-    try {
-      await api.patchBatterySimulator({ direction: e.target.value });
-    } catch (err) {
-      showToast(err.message || 'Could not update simulation direction.', 'error');
-    }
-  });
-
-  document.getElementById('sim-interval-input')?.addEventListener('change', async (e) => {
-    const intervalMs = Number(e.target.value);
-    if (!Number.isInteger(intervalMs) || intervalMs < 200 || intervalMs > 60000) {
-      showToast('Interval must be between 200 and 60000 ms.', 'error');
-      return;
-    }
-    try {
-      await api.patchBatterySimulator({ interval_ms: intervalMs });
-    } catch (err) {
-      showToast(err.message || 'Could not update interval.', 'error');
-    }
-  });
-
-  document.getElementById('sim-start-btn')?.addEventListener('click', async () => {
-    const direction = document.getElementById('sim-direction-select').value;
-    const intervalMs = Number(document.getElementById('sim-interval-input').value || 1000);
-    const level = Number(document.getElementById('sim-level-input').value ?? 50);
-    const mode = state.battery.simulator?.mode || 'preview';
-
-    try {
-      await api.startBatterySimulator({
-        mode,
-        confirm_hardware_mode: mode === 'hardware',
-        direction,
-        interval_ms: intervalMs,
-        battery_level: level,
-        auto_run: true
-      });
-      showToast(`Auto ${direction === 'charge' ? 'charging' : 'discharging'} started.`, 'success');
-    } catch (err) {
-      showToast(err.message || 'Could not start simulator.', 'error');
-    }
-  });
-
-  document.getElementById('sim-pause-btn')?.addEventListener('click', async () => {
-    try {
-      await api.pauseBatterySimulator();
-      showToast('Simulator paused.', 'info');
-    } catch (err) {
-      showToast(err.message || 'Could not pause simulator.', 'error');
-    }
-  });
-
-  document.getElementById('sim-reset-btn')?.addEventListener('click', async () => {
-    try {
-      await api.resetBatterySimulator();
-      showToast('Simulator reset to 50%.', 'info');
-    } catch (err) {
-      showToast(err.message || 'Could not reset simulator.', 'error');
-    }
-  });
 }
-

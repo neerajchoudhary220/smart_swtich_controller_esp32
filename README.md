@@ -214,7 +214,6 @@ Browser → Server events:
 | `GET` | `/api/battery/devices` | List latest mobile battery states (no history) |
 | `GET/POST/PUT/DELETE` | `/api/battery/rules` | Manage battery automation rules (`PATCH /api/battery/rules/:id/toggle` to toggle) |
 | `GET/PATCH` | `/api/battery/settings` | Master automation toggle & stale timeout |
-| `GET/PATCH` | `/api/battery/simulator` | Backend simulator status & live controls (`start`, `pause`, `stop`, `reset` via `POST`) |
 
 All state-changing dashboard endpoints (except `/api/auth/login` and `/api/battery/update`) require the `X-CSRF-Token` header.
 
@@ -227,7 +226,6 @@ All state-changing dashboard endpoints (except `/api/auth/login` and `/api/batte
    ```env
    MOBILE_BATTERY_TOKEN=<strong-random-token>
    BATTERY_STALE_TIMEOUT_MS=300000
-   BATTERY_SIMULATOR_INTERVAL_MS=1000
    ```
 
 2. Create a Macro in **MacroDroid** on Android:

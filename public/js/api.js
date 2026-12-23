@@ -138,14 +138,6 @@ export const api = {
     request(`/api/battery/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getBatterySettings: () => request('/api/battery/settings'),
   updateBatterySettings: (payload) =>
-    request('/api/battery/settings', { method: 'PATCH', body: payload }),
-  getBatterySimulator: () => request('/api/battery/simulator'),
-  startBatterySimulator: (payload = {}) =>
-    request('/api/battery/simulator/start', { method: 'POST', body: payload }),
-  stopBatterySimulator: () => request('/api/battery/simulator/stop', { method: 'POST' }),
-  pauseBatterySimulator: () => request('/api/battery/simulator/pause', { method: 'POST' }),
-  resetBatterySimulator: () => request('/api/battery/simulator/reset', { method: 'POST' }),
-  patchBatterySimulator: (payload) =>
-    request('/api/battery/simulator', { method: 'PATCH', body: payload })
+    request('/api/battery/settings', { method: 'PATCH', body: payload })
 };
 

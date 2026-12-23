@@ -5,8 +5,7 @@ import {
   batteryUpdateSchema,
   batteryRuleSchema,
   toggleBatteryRuleSchema,
-  updateBatterySettingsSchema,
-  simulatorControlSchema
+  updateBatterySettingsSchema
 } from '../validators/battery.validator.js';
 
 export function createBatteryRoutes({
@@ -56,23 +55,5 @@ export function createBatteryRoutes({
     batteryController.updateSettings
   );
 
-  router.get('/simulator', batteryController.getSimulator);
-  router.post(
-    '/simulator/start',
-    csrfMiddleware,
-    validate(simulatorControlSchema, 'body'),
-    batteryController.startSimulator
-  );
-  router.post('/simulator/stop', csrfMiddleware, batteryController.stopSimulator);
-  router.post('/simulator/pause', csrfMiddleware, batteryController.pauseSimulator);
-  router.post('/simulator/reset', csrfMiddleware, batteryController.resetSimulator);
-  router.patch(
-    '/simulator',
-    csrfMiddleware,
-    validate(simulatorControlSchema, 'body'),
-    batteryController.patchSimulator
-  );
-
   return router;
 }
-
