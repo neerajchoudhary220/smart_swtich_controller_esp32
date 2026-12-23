@@ -7,6 +7,7 @@ import { createTimerRoutes } from './timer.routes.js';
 import { createScheduleRoutes } from './schedule.routes.js';
 import { createActivityRoutes } from './activity.routes.js';
 import { createSettingsRoutes } from './settings.routes.js';
+import { createBatteryRoutes } from './battery.routes.js';
 
 export function createApiRouter(deps) {
   const router = Router();
@@ -25,6 +26,7 @@ export function createApiRouter(deps) {
   router.use('/schedules', createScheduleRoutes(deps));
   router.use('/activity-logs', createActivityRoutes(deps));
   router.use('/settings', createSettingsRoutes(deps));
+  router.use('/battery', createBatteryRoutes(deps));
 
   return router;
 }

@@ -441,7 +441,7 @@ a {
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--border-subtle);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .mobile-nav-item {

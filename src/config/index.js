@@ -17,6 +17,10 @@ const envSchema = z.object({
   DEVICE_NAME: z.string().min(1).max(120).default('IoT Smart Switch Controller'),
   DEVICE_TOKEN: z.string().min(1).default('change-this-device-token'),
 
+  MOBILE_BATTERY_TOKEN: z.string().min(1).default('replace-with-secure-token'),
+  BATTERY_STALE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(86400000).default(300000),
+  BATTERY_SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(200).max(60000).default(1000),
+
   HEARTBEAT_TIMEOUT_MS: z.coerce.number().int().min(3000).max(120000).default(15000),
   COMMAND_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(5000),
 
@@ -60,6 +64,10 @@ export function loadConfig(overrides = {}) {
     throw new Error('DEVICE_TOKEN must be changed from the default value in production.');
   }
 
+  if (isProd && env.MOBILE_BATTERY_TOKEN === 'replace-with-secure-token') {
+    throw new Error('MOBILE_BATTERY_TOKEN must be changed from the default value in production.');
+  }
+
   const allowedOrigins = (env.ALLOWED_ORIGINS || '')
     .split(',')
     .map((s) => s.trim())
@@ -78,6 +86,11 @@ export function loadConfig(overrides = {}) {
       name: env.DEVICE_NAME,
       token: env.DEVICE_TOKEN,
       gpioPin: SUPPORTED_GPIO_PIN
+    }),
+    battery: Object.freeze({
+      token: env.MOBILE_BATTERY_TOKEN,
+      staleTimeoutMs: env.BATTERY_STALE_TIMEOUT_MS,
+      simulatorIntervalMs: env.BATTERY_SIMULATOR_INTERVAL_MS
     }),
     heartbeatTimeoutMs: env.HEARTBEAT_TIMEOUT_MS,
     heartbeatCheckIntervalMs: 1000,

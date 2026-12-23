@@ -5,6 +5,14 @@ import { renderTimers, loadTimers, bindTimerForm, tickTimerCountdowns } from './
 import { renderSchedules, loadSchedules, bindScheduleForm } from './schedules.js';
 import { renderRecentActivity, loadActivityLogs, bindActivityControls } from './activity.js';
 import { renderSettings, loadSettings } from './settings.js';
+import {
+  renderBatteryMonitor,
+  renderBatterySimulator,
+  renderBatteryRules,
+  renderBatterySection,
+  loadBatteryData,
+  bindBatteryControls
+} from './battery.js';
 import { formatClock, showToast, refreshIcons } from './ui.js';
 
 // Centralized application state
@@ -24,6 +32,12 @@ const state = {
     filters: { search: '', event_type: '', source: '', page: 1 }
   },
   settings: null,
+  battery: {
+    devices: [],
+    rules: [],
+    settings: null,
+    simulator: null
+  },
   activeView: 'overview'
 };
 
@@ -37,6 +51,8 @@ function updateDeviceInState(updatedDevice) {
     state.devices.push(updatedDevice);
   }
   renderDeviceOverview(state);
+  renderBatteryMonitor(state);
+  renderBatterySimulator(state);
 }
 
 function upsertTimerInState(timer) {
@@ -160,13 +176,87 @@ function handleWsEvent(event) {
       }
       break;
 
+    case 'battery_snapshot':
+      state.battery.devices = event.devices || [];
+      state.battery.rules = event.rules || [];
+      state.battery.settings = event.settings || null;
+      state.battery.simulator = event.simulator || null;
+      renderBatterySection(state);
+      break;
+
+    case 'battery_updated':
+    case 'battery_data_stale':
+      if (event.device) {
+        const idx = state.battery.devices.findIndex((d) => d.device_id === event.device.device_id);
+        if (idx >= 0) {
+          state.battery.devices[idx] = event.device;
+        } else {
+          state.battery.devices.unshift(event.device);
+        }
+        renderBatteryMonitor(state);
+      }
+      break;
+
+    case 'battery_rule_created':
+    case 'battery_rule_updated':
+      if (event.rule) {
+        const idx = state.battery.rules.findIndex((r) => r.id === event.rule.id);
+        if (idx >= 0) {
+          state.battery.rules[idx] = event.rule;
+        } else {
+          state.battery.rules.push(event.rule);
+        }
+        renderBatteryRules(state);
+      }
+      break;
+
+    case 'battery_rule_deleted':
+      state.battery.rules = state.battery.rules.filter((r) => r.id !== event.deleted_id);
+      renderBatteryRules(state);
+      break;
+
+    case 'battery_rule_evaluated':
+      if (Array.isArray(event.evaluations)) {
+        for (const ev of event.evaluations) {
+          const rule = state.battery.rules.find((r) => r.id === ev.rule_id);
+          if (rule) {
+            rule.evaluation = ev;
+          }
+        }
+        renderBatteryRules(state);
+      }
+      break;
+
+    case 'battery_settings_updated':
+      state.battery.settings = event.settings || null;
+      renderBatteryMonitor(state);
+      break;
+
+    case 'battery_simulator_updated':
+    case 'battery_simulator_started':
+    case 'battery_simulator_stopped':
+      if (event.simulator) {
+        state.battery.simulator = event.simulator;
+        renderBatteryMonitor(state);
+        renderBatterySimulator(state);
+      }
+      break;
+
+    case 'battery_automation_failed':
+      showToast(
+        `Battery automation (${event.rule_name || 'Rule'}): ${event.error || 'Command skipped/failed'}`,
+        'warning',
+        5000
+      );
+      break;
+
     default:
       break;
   }
 }
 
 function switchView(viewName) {
-  const validViews = new Set(['overview', 'timers', 'schedules', 'activity', 'settings']);
+  const validViews = new Set(['overview', 'timers', 'schedules', 'battery', 'activity', 'settings']);
   if (!validViews.has(viewName)) return;
 
   state.activeView = viewName;
@@ -190,6 +280,8 @@ function switchView(viewName) {
     loadTimers(state).catch(() => {});
   } else if (viewName === 'schedules') {
     loadSchedules(state).catch(() => {});
+  } else if (viewName === 'battery') {
+    loadBatteryData(state).catch(() => {});
   }
 
   refreshIcons();
@@ -234,6 +326,7 @@ async function bootstrap() {
   bindSwitchControl(state);
   bindTimerForm(state);
   bindScheduleForm(state);
+  bindBatteryControls(state);
   bindActivityControls(state);
 
   // Verify authenticated session & acquire CSRF token
@@ -259,6 +352,7 @@ async function bootstrap() {
     loadSettings(state),
     loadTimers(state),
     loadSchedules(state),
+    loadBatteryData(state),
     loadActivityLogs(state, 1)
   ]);
 

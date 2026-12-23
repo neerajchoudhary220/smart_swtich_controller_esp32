@@ -301,7 +301,7 @@ export function createDeviceService({
     const view = getDevice(deviceId);
 
     if (pending) {
-      if (!pending.isGetState) {
+      if (!pending.isGetState && !pending.skipActivityLog) {
         activityService.record({
           deviceId,
           eventType: state === 1 ? 'switch_on' : 'switch_off',
@@ -360,7 +360,11 @@ export function createDeviceService({
     }
   }
 
-  function requestSwitchState(deviceId, desiredState, { source = 'Manual', requestId = null } = {}) {
+  function requestSwitchState(
+    deviceId,
+    desiredState,
+    { source = 'Manual', requestId = null, skipActivityLog = false } = {}
+  ) {
     const row = deviceRepository.findByDeviceId(deviceId);
     if (!row) {
       return Promise.reject(new NotFoundError(`Device "${deviceId}" not found`, 'DEVICE_NOT_FOUND'));
@@ -417,14 +421,16 @@ export function createDeviceService({
         }
 
         const errorMsg = `Device did not acknowledge command within ${config.commandTimeoutMs}ms`;
-        activityService.record({
-          deviceId,
-          eventType: 'command_failed',
-          message: `Switch ${state === 1 ? 'ON' : 'OFF'} command timed out (${source})`,
-          source,
-          requestId: reqId,
-          metadata: { pin: SUPPORTED_GPIO_PIN, desired_state: state, timeout_ms: config.commandTimeoutMs }
-        });
+        if (!skipActivityLog) {
+          activityService.record({
+            deviceId,
+            eventType: 'command_failed',
+            message: `Switch ${state === 1 ? 'ON' : 'OFF'} command timed out (${source})`,
+            source,
+            requestId: reqId,
+            metadata: { pin: SUPPORTED_GPIO_PIN, desired_state: state, timeout_ms: config.commandTimeoutMs }
+          });
+        }
 
         broadcaster('command_failed', {
           device_id: deviceId,
@@ -444,7 +450,8 @@ export function createDeviceService({
         resolve,
         reject,
         timer,
-        isGetState: false
+        isGetState: false,
+        skipActivityLog
       });
 
       const sent = sendRawJson(live.ws, commandPayload);

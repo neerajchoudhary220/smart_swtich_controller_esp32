@@ -15,15 +15,18 @@ import { createDeviceRepository } from './repositories/device.repository.js';
 import { createTimerRepository } from './repositories/timer.repository.js';
 import { createScheduleRepository } from './repositories/schedule.repository.js';
 import { createActivityRepository } from './repositories/activity.repository.js';
+import { createBatteryRepository } from './repositories/battery.repository.js';
 
 import { createActivityService } from './services/activity.service.js';
 import { createAuthService } from './services/auth.service.js';
 import { createDeviceService } from './services/device.service.js';
+import { createBatteryService } from './services/battery.service.js';
 import { createWebSocketService } from './services/websocket.service.js';
 import { createHeartbeatService } from './services/heartbeat.service.js';
 import { createSchedulerService } from './services/scheduler.service.js';
 
 import { createAuthMiddleware } from './middleware/auth.middleware.js';
+import { createBatteryTokenMiddleware } from './middleware/battery-auth.middleware.js';
 import { requireCsrf } from './middleware/csrf.middleware.js';
 import { createRateLimiters } from './middleware/rate-limit.middleware.js';
 import { notFoundHandler, createErrorHandler } from './middleware/error.middleware.js';
@@ -34,6 +37,7 @@ import { createTimerController } from './controllers/timer.controller.js';
 import { createScheduleController } from './controllers/schedule.controller.js';
 import { createActivityController } from './controllers/activity.controller.js';
 import { createSettingsController } from './controllers/settings.controller.js';
+import { createBatteryController } from './controllers/battery.controller.js';
 
 import { createApiRouter } from './routes/index.js';
 
@@ -55,6 +59,7 @@ export function createApplication(configOverrides = {}) {
   const timerRepository = createTimerRepository(db);
   const scheduleRepository = createScheduleRepository(db);
   const activityRepository = createActivityRepository(db);
+  const batteryRepository = createBatteryRepository(db);
 
   // Broadcast bridge (bound once wsService is constructed)
   let broadcastFn = () => {};
@@ -84,10 +89,19 @@ export function createApplication(configOverrides = {}) {
   deviceService.setBroadcaster(broadcast);
   deviceService.seedDefaultDevice();
 
+  const batteryService = createBatteryService({
+    config,
+    batteryRepository,
+    deviceService,
+    logger,
+    broadcast
+  });
+
   const wsService = createWebSocketService({
     config,
     authService,
     deviceService,
+    batteryService,
     activityService,
     logger
   });
@@ -142,6 +156,7 @@ export function createApplication(configOverrides = {}) {
 
   // Middleware & Controllers
   const authMiddleware = createAuthMiddleware({ config, authService });
+  const batteryTokenMiddleware = createBatteryTokenMiddleware(config);
   const rateLimiters = createRateLimiters(config);
 
   const authController = createAuthController({ config, authService });
@@ -150,6 +165,7 @@ export function createApplication(configOverrides = {}) {
   const scheduleController = createScheduleController({ schedulerService });
   const activityController = createActivityController({ activityService });
   const settingsController = createSettingsController({ config, wsService });
+  const batteryController = createBatteryController({ batteryService });
 
   // API routes
   app.use('/api', rateLimiters.apiLimiter);
@@ -162,7 +178,9 @@ export function createApplication(configOverrides = {}) {
       scheduleController,
       activityController,
       settingsController,
+      batteryController,
       authMiddleware,
+      batteryTokenMiddleware,
       csrfMiddleware: requireCsrf,
       rateLimiters
     })
@@ -209,6 +227,7 @@ export function createApplication(configOverrides = {}) {
 
   async function start() {
     await authService.ensureDefaultAdmin();
+    batteryService.initialize();
     heartbeatService.start();
     schedulerService.start();
 
@@ -243,6 +262,7 @@ export function createApplication(configOverrides = {}) {
     }
     schedulerService.stop();
     heartbeatService.stop();
+    batteryService.shutdown();
     deviceService.shutdown();
     wsService.close();
 
@@ -269,7 +289,8 @@ export function createApplication(configOverrides = {}) {
       wsService,
       heartbeatService,
       schedulerService,
-      activityService
+      activityService,
+      batteryService
     },
     start,
     stop

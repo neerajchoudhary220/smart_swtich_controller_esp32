@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/css/style.css" />
     <link rel="stylesheet" href="/css/components.css" />
     <link rel="stylesheet" href="/css/responsive.css" />
+    <link rel="stylesheet" href="/css/battery.css" />
     <script src="/js/theme.js"></script>
   </head>
   <body>
@@ -33,6 +34,10 @@
           <button type="button" class="nav-item" data-nav="schedules">
             <i data-lucide="calendar-clock"></i>
             <span>Schedules</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="battery">
+            <i data-lucide="battery-charging"></i>
+            <span>Battery Automation</span>
           </button>
           <button type="button" class="nav-item" data-nav="activity">
             <i data-lucide="scroll-text"></i>
@@ -464,6 +469,238 @@
             </div>
           </section>
 
+          <!-- BATTERY AUTOMATION -->
+          <section class="section-view" id="view-battery" aria-labelledby="heading-battery">
+            <div class="section-header">
+              <div>
+                <h1 class="section-title" id="heading-battery">Battery Automation</h1>
+                <p class="section-desc">Realtime Android battery monitoring, simulator testing, and smart switch rules</p>
+              </div>
+              <div class="master-toggle-bar">
+                <label class="form-label" for="battery-master-toggle" style="margin:0;">Master Automation</label>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="battery-master-toggle" checked />
+                  <span class="toggle-slider"></span>
+                </label>
+                <span class="badge badge-online" id="battery-automation-status">Enabled</span>
+              </div>
+            </div>
+
+            <div class="battery-grid">
+              <!-- Live Mobile Battery Monitor -->
+              <article class="card" aria-labelledby="battery-monitor-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="battery-monitor-title">
+                      <i data-lucide="smartphone"></i>
+                      <span id="battery-device-name">No Mobile Connected</span>
+                    </h2>
+                    <p class="card-subtitle">Latest state received via MacroDroid or simulator</p>
+                  </div>
+                  <span class="badge badge-neutral" id="battery-source-badge">LIVE MOBILE</span>
+                </div>
+
+                <div class="battery-hero">
+                  <div class="battery-shell" role="img" aria-label="Animated mobile battery level indicator">
+                    <div class="battery-fill" id="battery-indicator-fill"></div>
+                    <div class="battery-overlay-text" id="battery-overlay-percent">--%</div>
+                  </div>
+                  <div class="battery-percent-big" id="battery-percent-big">No Data</div>
+                  <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+                    <span class="badge badge-neutral" id="battery-charging-badge">Unknown</span>
+                    <span class="badge badge-neutral" id="battery-freshness-badge">No Data</span>
+                  </div>
+                  <div class="battery-color-legend">
+                    <span><span class="legend-dot" style="display:inline-block;background:#ef4444;margin-right:4px;"></span>0–20%</span>
+                    <span><span class="legend-dot" style="display:inline-block;background:#f97316;margin-right:4px;"></span>21–40%</span>
+                    <span><span class="legend-dot" style="display:inline-block;background:#eab308;margin-right:4px;"></span>41–60%</span>
+                    <span><span class="legend-dot" style="display:inline-block;background:#10b981;margin-right:4px;"></span>61–100%</span>
+                  </div>
+                </div>
+
+                <div class="battery-meta-grid">
+                  <div class="meta-box">
+                    <div class="meta-label">Last Received (IST)</div>
+                    <div class="meta-value tabular" id="battery-last-received">—</div>
+                  </div>
+                  <div class="meta-box">
+                    <div class="meta-label">ESP32 Switch</div>
+                    <div class="meta-value" id="battery-esp-switch-state">—</div>
+                  </div>
+                  <div class="meta-box">
+                    <div class="meta-label">Stale Timeout (sec)</div>
+                    <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+                      <input type="number" id="battery-stale-timeout" class="form-control tabular" min="1" max="86400" value="300" style="min-height:30px;padding:3px 6px;font-size:12px;" />
+                      <button type="button" class="btn btn-sm" id="battery-save-stale-btn" style="min-height:30px;padding:0 8px;">Save</button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Realtime Battery Simulator -->
+              <article class="card" aria-labelledby="battery-sim-title">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="battery-sim-title">
+                      <i data-lucide="flask-conical"></i>
+                      <span>Battery Simulator</span>
+                    </h2>
+                    <p class="card-subtitle">Test automation rules on the backend without a mobile</p>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="badge badge-neutral" id="sim-status-badge">OFF</span>
+                    <label class="toggle-switch" title="Enable/disable simulator">
+                      <input type="checkbox" id="sim-active-toggle" />
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="hardware-warning-banner hidden" id="sim-hardware-warning" role="alert">
+                  <i data-lucide="alert-triangle"></i>
+                  <span>Hardware Test Mode active — simulated values send REAL ON/OFF commands to ESP32!</span>
+                </div>
+
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label">Execution Mode</label>
+                    <div class="sim-mode-bar">
+                      <button type="button" class="btn btn-sm sim-mode-btn active-preview" id="sim-mode-preview-btn">Preview Mode</button>
+                      <button type="button" class="btn btn-sm sim-mode-btn" id="sim-mode-hardware-btn">Hardware Test</button>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="sim-level-slider">Simulated Battery Level (%)</label>
+                    <div class="sim-slider-row">
+                      <button type="button" class="btn btn-sm" id="sim-dec-btn" aria-label="Decrease battery by 1 percent">-1%</button>
+                      <input type="range" id="sim-level-slider" class="sim-slider" min="0" max="100" value="50" />
+                      <button type="button" class="btn btn-sm" id="sim-inc-btn" aria-label="Increase battery by 1 percent">+1%</button>
+                      <input type="number" id="sim-level-input" class="form-control tabular sim-number-input" min="0" max="100" value="50" aria-label="Battery percentage input" />
+                    </div>
+                  </div>
+
+                  <div class="form-grid cols-2">
+                    <div class="form-group">
+                      <label class="form-label" for="sim-direction-select">Auto Simulation</label>
+                      <select id="sim-direction-select" class="form-control">
+                        <option value="charge">Auto Charge (+1%)</option>
+                        <option value="discharge">Auto Discharge (-1%)</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="sim-interval-input">Interval (ms)</label>
+                      <input type="number" id="sim-interval-input" class="form-control tabular" min="200" max="60000" step="100" value="1000" />
+                    </div>
+                  </div>
+
+                  <div class="form-group" style="flex-direction:row;align-items:center;justify-content:space-between;">
+                    <label class="form-label" for="sim-charging-toggle" style="margin:0;">Charging Status</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="sim-charging-toggle" />
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+
+                  <div class="sim-controls-row">
+                    <button type="button" class="btn btn-primary btn-sm" id="sim-start-btn">Start</button>
+                    <button type="button" class="btn btn-sm" id="sim-pause-btn" disabled>Pause</button>
+                    <button type="button" class="btn btn-sm" id="sim-reset-btn">Reset</button>
+                  </div>
+
+                  <div class="meta-box">
+                    <div class="meta-label">Expected / Actual Action</div>
+                    <div class="meta-value" id="sim-virtual-switch">No rule triggered yet</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;" id="sim-last-summary">—</div>
+                  </div>
+                </div>
+              </article>
+
+              <!-- Rules Create/Edit Form -->
+              <article class="card">
+                <div class="card-header">
+                  <h2 class="card-title">
+                    <i data-lucide="sliders"></i>
+                    <span id="battery-rule-form-heading">Create Automation Rule</span>
+                  </h2>
+                  <button type="button" class="btn btn-sm hidden" id="battery-rule-cancel-edit">Cancel Edit</button>
+                </div>
+
+                <div class="form-error hidden" id="battery-rule-error" role="alert"></div>
+
+                <form id="battery-rule-form" class="form-grid" novalidate>
+                  <input type="hidden" id="battery-rule-edit-id" value="" />
+
+                  <div class="form-group">
+                    <label class="form-label" for="battery-rule-name">Rule Name</label>
+                    <input type="text" id="battery-rule-name" class="form-control" placeholder="e.g., Stop charging at 90%" maxlength="80" required />
+                  </div>
+
+                  <div class="form-grid cols-2">
+                    <div class="form-group">
+                      <label class="form-label" for="battery-rule-mobile-id">Mobile Device ID</label>
+                      <input type="text" id="battery-rule-mobile-id" class="form-control mono" value="mobile-001" required />
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="battery-rule-target-id">Target ESP32</label>
+                      <select id="battery-rule-target-id" class="form-control"></select>
+                    </div>
+                  </div>
+
+                  <div class="form-grid cols-2">
+                    <div class="form-group">
+                      <label class="form-label" for="battery-rule-operator">Condition</label>
+                      <select id="battery-rule-operator" class="form-control mono">
+                        <option value=">=">&gt;= (Greater or equal)</option>
+                        <option value=">">&gt; (Greater than)</option>
+                        <option value="<=">&lt;= (Less or equal)</option>
+                        <option value="<">&lt; (Less than)</option>
+                        <option value="==">== (Equal to)</option>
+                      </select>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="battery-rule-threshold">Threshold (%)</label>
+                      <input type="number" id="battery-rule-threshold" class="form-control tabular" min="0" max="100" value="90" required />
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="battery-rule-action">Switch Action</label>
+                    <select id="battery-rule-action" class="form-control">
+                      <option value="0">Turn OFF (GPIO21 LOW)</option>
+                      <option value="1">Turn ON (GPIO21 HIGH)</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group" style="flex-direction:row;align-items:center;justify-content:space-between;">
+                    <label class="form-label" for="battery-rule-enabled" style="margin:0;">Enabled</label>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="battery-rule-enabled" checked />
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+
+                  <button type="submit" class="btn btn-primary btn-block" id="battery-rule-submit-btn">
+                    <i data-lucide="save"></i>
+                    <span id="battery-rule-submit-label">Save Rule</span>
+                  </button>
+                </form>
+              </article>
+
+              <!-- Rules List -->
+              <article class="card">
+                <div class="card-header">
+                  <h2 class="card-title">
+                    <i data-lucide="list-checks"></i>
+                    <span>Automation Rules</span>
+                  </h2>
+                  <span class="badge badge-neutral tabular" id="battery-rules-count">0</span>
+                </div>
+                <div id="battery-rules-list" class="item-list"></div>
+              </article>
+            </div>
+          </section>
+
           <!-- ACTIVITY LOGS -->
           <section class="section-view" id="view-activity" aria-labelledby="heading-activity">
             <div class="section-header">
@@ -625,6 +862,10 @@
         <button type="button" class="mobile-nav-item" data-nav="schedules">
           <i data-lucide="calendar-clock"></i>
           <span>Schedules</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="battery">
+          <i data-lucide="battery-charging"></i>
+          <span>Battery</span>
         </button>
         <button type="button" class="mobile-nav-item" data-nav="activity">
           <i data-lucide="scroll-text"></i>

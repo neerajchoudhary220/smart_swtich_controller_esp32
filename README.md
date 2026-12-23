@@ -210,8 +210,53 @@ Browser → Server events:
 | `DELETE` | `/api/activity-logs/:id` | Delete a single activity log entry |
 | `DELETE` | `/api/activity-logs` | Bulk delete (`all=true`, `older_than_days`, `event_type`, `source`, or `device_id`) |
 | `GET` | `/api/settings` | Non-sensitive runtime settings |
+| `POST` | `/api/battery/update` | MacroDroid mobile battery update (`Authorization: Bearer <MOBILE_BATTERY_TOKEN>`) |
+| `GET` | `/api/battery/devices` | List latest mobile battery states (no history) |
+| `GET/POST/PUT/DELETE` | `/api/battery/rules` | Manage battery automation rules (`PATCH /api/battery/rules/:id/toggle` to toggle) |
+| `GET/PATCH` | `/api/battery/settings` | Master automation toggle & stale timeout |
+| `GET/PATCH` | `/api/battery/simulator` | Backend simulator status & live controls (`start`, `pause`, `stop`, `reset` via `POST`) |
 
-All state-changing endpoints (except `/api/auth/login`) require the `X-CSRF-Token` header.
+All state-changing dashboard endpoints (except `/api/auth/login` and `/api/battery/update`) require the `X-CSRF-Token` header.
+
+---
+
+## MacroDroid Mobile Battery Configuration
+
+1. Set a strong secret in `.env` and restart the server:
+
+   ```env
+   MOBILE_BATTERY_TOKEN=<strong-random-token>
+   BATTERY_STALE_TIMEOUT_MS=300000
+   BATTERY_SIMULATOR_INTERVAL_MS=1000
+   ```
+
+2. Create a Macro in **MacroDroid** on Android:
+   - **Triggers:**
+     - *Battery Level* → Any change
+     - *Regular Interval* → Every 1 minute
+     - *Power Connected / Disconnected*
+   - **Action → HTTP Request:**
+     - **Method:** `POST`
+     - **URL:** `https://<your-domain-or-ip>/api/battery/update`
+     - **Headers:**
+       - `Content-Type: application/json`
+       - `Authorization: Bearer <your-MOBILE_BATTERY_TOKEN>`
+     - **Body (JSON)** using MacroDroid Magic Text:
+
+       ```json
+       {
+         "device_id": "mobile-001",
+         "device_name": "My Android Mobile",
+         "battery_level": {battery},
+         "is_charging": {power_connected}
+       }
+       ```
+
+3. **Android Background Permissions:**
+   - Set **Battery Usage** for MacroDroid to **Unrestricted** (disable Battery Optimization).
+   - Enable **Background Data / Unrestricted Data Usage** for MacroDroid.
+   - Allow MacroDroid auto-start in device settings (MIUI/ColorOS/OneUI if applicable).
+   - *Note:* Android **Doze mode** may delay background HTTP requests when the screen is off for extended periods. The dashboard marks data as **Recent** or **Stale** based strictly on the last received server timestamp (never assuming the phone is offline).
 
 ---
 

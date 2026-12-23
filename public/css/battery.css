@@ -1,0 +1,247 @@
+/* Battery Automation Monitoring & Simulator Styles */
+
+.battery-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.battery-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 12px;
+  background: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+/* Large Animated Battery Indicator */
+.battery-shell {
+  position: relative;
+  width: 156px;
+  height: 68px;
+  border: 3px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 5px;
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.battery-shell::after {
+  content: "";
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 24px;
+  border-radius: 0 5px 5px 0;
+  background: var(--border-strong);
+}
+
+.battery-fill {
+  position: relative;
+  height: 100%;
+  width: 0%;
+  border-radius: 7px;
+  background: var(--neutral-led);
+  transition: width 350ms ease, background 250ms ease;
+  overflow: hidden;
+}
+
+.battery-fill.level-red {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+}
+
+.battery-fill.level-orange {
+  background: linear-gradient(90deg, #ea580c, #f97316);
+}
+
+.battery-fill.level-yellow {
+  background: linear-gradient(90deg, #ca8a04, #eab308);
+}
+
+.battery-fill.level-green {
+  background: linear-gradient(90deg, #059669, #10b981);
+}
+
+.battery-fill.is-charging::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  animation: batteryShimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes batteryShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.battery-overlay-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .battery-overlay-text {
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.battery-percent-big {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.battery-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* Warning banner for Hardware Test Mode */
+.hardware-warning-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  color: var(--warning);
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.sim-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-slider-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sim-number-input {
+  width: 72px;
+  text-align: center;
+}
+
+.sim-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sim-mode-btn.active-preview {
+  background: var(--info-soft);
+  border-color: var(--info-border);
+  color: var(--info);
+}
+
+.sim-mode-btn.active-hardware {
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.rule-eval-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+}
+
+.rule-eval-badge.matched {
+  background: var(--success-soft);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.rule-eval-badge.idle {
+  background: var(--bg-surface-hover);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+}
+
+.master-toggle-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.battery-color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+@media (max-width: 420px) {
+  .battery-meta-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sim-slider-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sim-slider {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+@media (min-width: 768px) {
+  .battery-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .battery-span-full {
+    grid-column: 1 / -1;
+  }
+
+  .battery-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+

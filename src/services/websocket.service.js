@@ -61,6 +61,7 @@ export function createWebSocketService({
   config,
   authService,
   deviceService,
+  batteryService,
   activityService,
   logger
 }) {
@@ -191,11 +192,17 @@ export function createWebSocketService({
 
     logger.debug(`Browser WebSocket connected (user: ${session.username}, active: ${browserClients.size})`);
 
-    // Immediately send complete live snapshot
+    // Immediately send complete live snapshots
     sendJson(ws, {
       type: 'device_snapshot',
       ...deviceService.getSnapshot()
     });
+    if (batteryService) {
+      sendJson(ws, {
+        type: 'battery_snapshot',
+        ...batteryService.getSnapshot()
+      });
+    }
 
     ws.on('message', (rawBuffer) => {
       let parsed;
@@ -217,6 +224,12 @@ export function createWebSocketService({
           type: 'device_snapshot',
           ...deviceService.getSnapshot()
         });
+        if (batteryService) {
+          sendJson(ws, {
+            type: 'battery_snapshot',
+            ...batteryService.getSnapshot()
+          });
+        }
       } else if (validated.data.type === 'ping') {
         sendJson(ws, { type: 'pong', server_time: new Date().toISOString() });
       }

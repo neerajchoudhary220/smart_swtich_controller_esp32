@@ -1,0 +1,431 @@
+
+# New Feature: Realtime Mobile Battery Monitoring and Smart Switch Automation
+
+Act as a senior Node.js developer, IoT system architect and UI/UX designer.
+
+Add a new feature called **Battery Automation** to the existing IoT Smart Switch Controller application.
+
+This is an additional feature only. Do not rebuild, replace or unnecessarily refactor the existing application.
+
+## 1. Mandatory Instructions
+
+- Preserve all existing functionality.
+- Do not change the existing ESP32 firmware or WebSocket communication protocol.
+- Do not modify existing timer and schedule behavior.
+- Reuse the existing switch control service.
+- Continue using Node.js, Express.js, SQLite, HTML5, CSS3, Vanilla JavaScript and native WebSockets.
+- Do not introduce additional frontend frameworks.
+- Do not create battery history, battery activity logs or automation execution logs.
+- Do not remove or modify existing activity logging functionality.
+- Keep the application running on the existing port and Node.js process.
+
+## 2. Mobile Battery Data Integration
+
+The Android mobile will use MacroDroid to send battery information to the existing Node.js server through HTTP POST requests.
+
+Create a new REST API endpoint:
+
+```text
+POST /api/battery/update
+```
+
+Request headers:
+
+```text
+Content-Type: application/json
+Authorization: Bearer MOBILE_BATTERY_TOKEN
+```
+
+Example request body:
+
+```json
+{
+    "device_id": "mobile-001",
+    "device_name": "My Android Mobile",
+    "battery_level": 91,
+    "is_charging": true
+}
+```
+
+Requirements:
+
+- Validate battery level between 0 and 100.
+- Authenticate mobile requests using a separate battery API token.
+- Validate request data using the existing validation architecture.
+- Store only the latest battery information.
+- Store the last received timestamp using server time.
+- Broadcast updated battery information to authenticated browser dashboards through the existing WebSocket server.
+- Evaluate enabled battery automation rules whenever new valid battery data is received.
+- Do not require the browser dashboard to remain open.
+
+## 3. Battery Monitoring Dashboard
+
+Add a new navigation item called **Battery Automation**.
+
+Create a modern, responsive battery monitoring interface.
+
+Display:
+
+- Mobile device name.
+- Large animated battery indicator.
+- Current battery percentage.
+- Charging or discharging status.
+- Last received timestamp.
+- Battery data status: Recent, Stale or No Data.
+- Current ESP32 switch state.
+- Battery automation enabled or disabled status.
+
+Battery indicator colors:
+
+- 0–20%: Red.
+- 21–40%: Orange.
+- 41–60%: Yellow.
+- 61–100%: Green.
+
+Update the interface immediately through WebSocket events without refreshing the page.
+
+Do not use continuous REST API polling.
+
+Do not assume that a mobile is offline simply because battery data has not changed. Use the last received timestamp to determine data freshness.
+
+## 4. Battery Automation Rules
+
+Allow users to configure multiple battery-based automation rules.
+
+Each rule must contain:
+
+- Rule name.
+- Mobile device.
+- Target ESP32 device.
+- Battery condition.
+- Battery threshold from 0 to 100%.
+- Switch action: ON or OFF.
+- Enabled or disabled toggle.
+
+Support the following comparison operators:
+
+- Greater than (>)
+- Greater than or equal to (>=)
+- Less than (<)
+- Less than or equal to (<=)
+- Equal to (==)
+
+Example rules:
+
+```text
+Battery >= 90% → Switch OFF
+Battery <= 20% → Switch ON
+Battery > 95%  → Switch OFF
+Battery < 30%  → Switch ON
+```
+
+Allow users to create, edit, delete, enable and disable rules.
+
+Persist automation rules in SQLite.
+
+Add a master toggle to enable or disable all battery automation.
+
+## 5. Automatic Switch Control
+
+When an enabled rule condition becomes satisfied:
+
+1. Check whether battery automation is enabled.
+2. Validate battery data freshness.
+3. Check whether the target ESP32 is online.
+4. Check whether a switch command is already pending.
+5. Check the current confirmed switch state.
+6. Execute the configured ON or OFF action using the existing switch control service.
+7. Wait for the existing ESP32 acknowledgement.
+8. Update the dashboard with the confirmed switch state.
+
+Continue using the existing ESP32 command format:
+
+```json
+{
+    "type": "set_state",
+    "device_id": "ESP32-001",
+    "request_id": "unique-request-uuid",
+    "pin": 21,
+    "state": 0
+}
+```
+
+State 0 means OFF.
+
+State 1 means ON.
+
+Do not send repeated commands when the switch is already in the requested state.
+
+Never update the confirmed hardware state before receiving a valid ESP32 acknowledgement.
+
+Reuse the existing five-second command timeout.
+
+## 6. Realtime Battery Simulator
+
+Add a dedicated Battery Simulator section inside the Battery Automation page.
+
+The simulator must allow users to test battery automation without connecting an Android mobile.
+
+Provide the following controls:
+
+- Simulator ON/OFF toggle.
+- Battery percentage slider from 0 to 100.
+- Editable battery percentage input.
+- Increase battery button (+1%).
+- Decrease battery button (-1%).
+- Charging/discharging toggle.
+- Automatic charging simulation.
+- Automatic discharging simulation.
+- Configurable simulation interval.
+- Start button.
+- Pause button.
+- Reset button.
+
+Default simulation interval: one second.
+
+When automatic charging simulation is enabled, increase the battery level by 1% at every configured interval.
+
+When automatic discharging simulation is enabled, decrease the battery level by 1% at every configured interval.
+
+Never allow the battery percentage to exceed 100% or fall below 0%.
+
+Stop automatic simulation when the corresponding battery limit is reached.
+
+Update the battery indicator and rule evaluation results in realtime.
+
+Implement automatic simulation on the backend so it can continue while the dashboard is closed.
+
+## 7. Simulator Execution Modes
+
+Provide two simulator execution modes.
+
+### Preview Mode — Default
+
+- Evaluate actual configured automation rules.
+- Display which rules are satisfied.
+- Display the expected switch action.
+- Update a virtual switch indicator.
+- Do not send commands to physical ESP32 hardware.
+
+### Hardware Test Mode
+
+- Require explicit user confirmation before enabling this mode.
+- Allow simulated battery values to trigger actual ESP32 ON/OFF commands.
+- Reuse the existing switch control service.
+- Display the actual acknowledged hardware state.
+- Clearly indicate that physical hardware control is enabled.
+
+When simulator mode is active, prevent real mobile battery updates from interfering with simulator rule evaluation.
+
+Continue receiving and storing the latest real mobile battery data separately.
+
+When simulation is disabled, restore real mobile monitoring.
+
+Do not automatically execute an ON command when switching between simulation and real mobile modes.
+
+After a server restart, disable the simulator and hardware test mode.
+
+## 8. Automation Execution Protection
+
+Prevent duplicate and conflicting commands.
+
+Requirements:
+
+- Trigger rules when their conditions transition from false to true.
+- Do not execute the same rule repeatedly while its condition remains true.
+- Re-arm a rule when its condition becomes false again.
+- Serialize switch commands through the existing command service.
+- Do not execute commands using stale battery data.
+- Do not queue commands when ESP32 is offline.
+- Do not automatically replay missed commands after reconnection.
+- Do not unexpectedly activate hardware after server restart.
+- Preserve existing manual switch control, timers and schedules.
+- Reject overlapping automation rules that produce conflicting ON/OFF actions for the same device.
+- Display validation errors for conflicting rules.
+
+Battery automation must not continuously override a manual switch action while the battery condition remains unchanged.
+
+## 9. Database Changes
+
+Create additive SQLite migrations only.
+
+### mobile_batteries
+
+Fields:
+
+- id
+- device_id
+- device_name
+- battery_level
+- is_charging
+- last_received_at
+- created_at
+- updated_at
+
+Store only the latest battery state for each mobile device.
+
+### battery_automation_rules
+
+Fields:
+
+- id
+- name
+- mobile_device_id
+- target_device_id
+- comparison_operator
+- battery_threshold
+- action
+- enabled
+- created_at
+- updated_at
+
+### battery_automation_settings
+
+Fields:
+
+- id
+- enabled
+- stale_timeout_seconds
+- updated_at
+
+Keep temporary simulator state in server memory.
+
+Do not create:
+
+- Battery history tables.
+- Battery percentage logs.
+- Simulator history tables.
+- Automation execution history tables.
+- Additional activity log entries for this feature.
+
+## 10. REST API Endpoints
+
+Add the following endpoints without changing existing endpoints:
+
+```text
+POST   /api/battery/update
+GET    /api/battery/devices
+
+GET    /api/battery/rules
+POST   /api/battery/rules
+PUT    /api/battery/rules/:id
+DELETE /api/battery/rules/:id
+PATCH  /api/battery/rules/:id/toggle
+
+GET    /api/battery/settings
+PATCH  /api/battery/settings
+
+GET    /api/battery/simulator
+POST   /api/battery/simulator/start
+POST   /api/battery/simulator/stop
+POST   /api/battery/simulator/pause
+POST   /api/battery/simulator/reset
+PATCH  /api/battery/simulator
+```
+
+Protect all dashboard management endpoints using the existing authentication and CSRF protection.
+
+Use separate token authentication for the MacroDroid battery update endpoint.
+
+## 11. Realtime WebSocket Events
+
+Extend the existing browser WebSocket implementation with:
+
+```text
+battery_snapshot
+battery_updated
+battery_data_stale
+battery_rule_created
+battery_rule_updated
+battery_rule_deleted
+battery_rule_evaluated
+battery_settings_updated
+battery_simulator_updated
+battery_simulator_started
+battery_simulator_stopped
+battery_automation_failed
+```
+
+Send a complete battery snapshot when an authenticated browser connects or reconnects.
+
+Do not change any existing ESP32 WebSocket events.
+
+## 12. Environment Variables
+
+Add the following variables to the existing environment configuration:
+
+```env
+MOBILE_BATTERY_TOKEN=replace-with-secure-token
+BATTERY_STALE_TIMEOUT_MS=300000
+BATTERY_SIMULATOR_INTERVAL_MS=1000
+```
+
+Do not expose the battery API token in frontend JavaScript.
+
+## 13. MacroDroid Configuration Documentation
+
+Add a section to the existing README explaining how to configure MacroDroid.
+
+Configuration:
+
+- Trigger: Battery level change.
+- Additional trigger: Regular interval, for example every minute.
+- Additional trigger: Charger connected or disconnected.
+- Action: HTTP Request.
+- Method: POST.
+- URL: Existing server URL followed by /api/battery/update.
+- Content-Type: application/json.
+- Authorization: Bearer token.
+
+Use MacroDroid Magic Text to insert the actual battery percentage and charging status.
+
+Document Android background permissions, unrestricted battery usage and background network access.
+
+Explain that Android Doze mode may delay background requests.
+
+## 14. Testing Requirements
+
+Verify the following scenarios:
+
+1. MacroDroid sends valid battery information.
+2. Invalid battery API token is rejected.
+3. Battery percentage updates in realtime.
+4. Battery >= 90% triggers OFF.
+5. Battery <= 20% triggers ON.
+6. Custom threshold and comparison operators work.
+7. Disabled rules do not execute.
+8. Master automation toggle works.
+9. Duplicate commands are prevented.
+10. Conflicting rules are rejected.
+11. Simulator slider updates battery percentage.
+12. Automatic charging and discharging work.
+13. Preview mode does not control physical hardware.
+14. Hardware test mode controls ESP32 after confirmation.
+15. Offline ESP32 does not receive queued commands.
+16. Stale mobile battery data does not trigger automation.
+17. Rules survive server restarts.
+18. Existing timers, schedules and manual controls continue working.
+19. Multiple dashboards synchronize in realtime.
+20. Mobile and desktop layouts remain responsive.
+
+## 15. Final Implementation Instructions
+
+First inspect the existing codebase and understand its architecture.
+
+Create a short implementation plan and then implement the feature completely.
+
+Add separate controllers, services, repositories, validators, routes, frontend JavaScript modules and CSS components wherever appropriate.
+
+Reuse existing authentication, database, WebSocket and device control services.
+
+Make only the minimum necessary modifications to existing files.
+
+Do not rewrite the existing application.
+
+Do not introduce placeholder functionality.
+
+Do not implement battery history or new activity logs.
+
+Run automated tests and verify that all existing functionality continues to work.
+
+The final feature must provide fully functional realtime mobile battery monitoring, battery simulation and configurable ESP32 ON/OFF automation.
